@@ -60,6 +60,7 @@ export function layers(root,uniforms){
   const outer=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({side:T.DoubleSide,uniforms,vertexShader,fragmentShader}))
   const patches=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({vertexShader,fragmentShader:patchShader,uniforms:{color:{value:patchColor}}}))
   patches.material.side=T.DoubleSide
+  const along=new T.Vector3(),up=new T.Vector3(),out=new T.Vector3(),basis=new T.Matrix4()
   const buckles=[-1,1].map(side=>{
     const group=new T.Group()
     const metal=new T.MeshStandardMaterial({color:0xffda95,roughness:.32,metalness:.36})
@@ -105,7 +106,7 @@ export function layers(root,uniforms){
     geo.computeVertexNormals()
     geo.boundingSphere=null
   }
-  function update(source,item,p,swing,time,drive,pull,replay){
+  function update(source,item,p,swing,time,drive,pull,replay,inertia){
     const action=p.action||pull?.action
     decals(source,p,action)
     for(const b of buckles)b.visible=false
@@ -119,7 +120,7 @@ export function layers(root,uniforms){
         tailor(layer,item,uniforms.apex.value,uniforms.hem.value)
         outer.geometry=layer.geo
         top=new Drape(layer,item)
-        if(hasClasp(item.id))top.join=seam(layer.geo,uniforms.hem.value,item.id)
+        if(hasClasp(item.id))top.join=seam(layer.geo,uniforms.hem.value)
         top.contact=new SkinContact(source,uniforms.apex.value)
         if(item.skirt){
           // Build a reproducible reference lattice even mid-swing or on replay.
@@ -144,7 +145,8 @@ export function layers(root,uniforms){
       bottom.layer.base.set(skirt.mesh.geometry.attributes.position.array)
       bottom.layer.normal.set(skirt.mesh.geometry.attributes.normal.array)
     }
-    const steps=Math.ceil(elapsed*90-1e-6)
+    top.configure(p,action,!!replay)
+    const steps=Math.ceil(elapsed*(top.fit||top.open?120:90)-1e-6)
     for(const part of [top,bottom]){
       if(!part)continue
       // Once lifted, the moving outline drives the mesh. Preserve the
@@ -155,17 +157,24 @@ export function layers(root,uniforms){
         part.restore(part===top?replay.upper:replay.lower,p)
       }else if(!detached){
         part.sample()
-        for(let step=0;step<steps;step++)part.step(elapsed/steps,p,drive,pull)
+        for(let step=0;step<steps;step++)part.step(elapsed/steps,p,drive,pull,inertia)
       }
-      part.render(p,removal,clearance,item.skirt,action?.kind==='peel'?null:action,time)
+      part.render(p,removal,clearance,item.skirt)
     }
     if(top.join){
       const attr=outer.geometry.attributes.position
       buckles.forEach((b,k)=>{
         b.visible=true
         b.position.fromBufferAttribute(attr,top.join.anchors[k])
-        b.position.x+=(k?1:-1)*.47
-        b.position.z+=.31
+        const side=k?1:-1
+        along.fromBufferAttribute(attr,top.join.guides[k]).sub(b.position).multiplyScalar(side).normalize()
+        out.fromBufferAttribute(outer.geometry.attributes.normal,top.join.anchors[k])
+        up.crossVectors(out,along).normalize()
+        if(up.lengthSq()>.5){
+          out.crossVectors(along,up)
+          b.quaternion.setFromRotationMatrix(basis.makeBasis(along,up,out))
+        }
+        b.position.addScaledVector(along,side*.47).addScaledVector(out,.31)
       })
     }
   }

@@ -89,7 +89,7 @@ flowchart LR
 - **Motion and inertia.** [motion.js](src/motion.js) drives the torso procedurally. Translation and rotation determine the inertial loads in the torso frame.
 - **Soft tissue.** [physics.js](src/physics.js) combines three coupled bulk motion modes with a tetrahedral mesh. Extended Position-Based Dynamics (XPBD) constrains edge lengths and cell volumes at a fixed time step. The default solver rate is 120 Hz.
 - **Surface and contact.** [sculpt.js](src/sculpt.js) builds a smooth surface from an implicit shape and interpolates the volume mesh onto it. [hand.js](src/hand.js) models the palm and articulated fingers. [contact.js](src/contact.js) samples the moving skin for cloth collision checks.
-- **Cloth.** [drape.js](src/drape.js) solves stretch and bending constraints on a coarse lattice, then transfers the motion to a finer garment mesh. Friction controls slip. Garment support and compression act separately on the tissue solver.
+- **Cloth.** [drape.js](src/drape.js) solves stretch and bending constraints on a coarse lattice, then transfers the motion to a finer garment mesh. Released straps swing under gravity and torso acceleration. Unclasping disconnects the front edges in both meshes so the panels can swing apart. Garment support and compression act separately on the tissue solver.
 - **Rendering.** [studio.js](src/studio.js) uses Three.js and custom shaders. A Web Worker rebuilds the surface after shape changes. [esbuild](build.mjs) packages the application, worker, Lucide icons and Manrope font into one file.
 
 ## What the measurements mean

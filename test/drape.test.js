@@ -9,6 +9,7 @@ import {Drape} from '../src/drape.js'
 import {layers} from '../src/layers.js'
 import {SkinContact} from '../src/contact.js'
 import {TakeOff} from '../src/removal.js'
+import {seam} from '../src/fasteners.js'
 import {neckline,cutSurface,tailor,patchShape,decals} from '../src/patterns.js'
 
 const bodies=[-1,1].map(s=>new Tissue(initial,s))
@@ -205,6 +206,76 @@ test('the front clasp and both shoulder straps can be picked and released indepe
     assert.notEqual(pick(0,-2.2)?.action?.kind,'clasp')
     update(0)
     assert.equal(pick(0,-2.2)?.action?.kind,'clasp')
+  }
+})
+
+function fitted(item){
+  const layer=cutSurface(model.geo,neckline(item.id,-3.6,apex))
+  tailor(layer,item,apex,-3.6)
+  const d=new Drape(layer,item)
+  d.join=seam(layer.geo,-3.6)
+  d.contact=new SkinContact(model.geo,apex)
+  d.contact.update(initial)
+  layer.follow()
+  d.sample()
+  return d
+}
+
+test('released straps hang under gravity, swing with acceleration and replay without clipping',()=>{
+  for(const item of [outfits.bra,outfits.lace,outfits.leather,outfits.cross]){
+    const d=fitted(item),p={...initial,fit:2}
+    d.configure(p)
+    let tip=0,other=0
+    for(let i=0;i<d.rest.length;i+=3){
+      if(d.rest[i]>0&&d.rest[i+1]>d.rest[tip+1])tip=i
+      if(d.rest[i]<0&&d.rest[i+1]>d.rest[other+1])other=i
+    }
+    function advance(n,drive){
+      for(let i=0;i<n;i++)d.step(1/120,p,drive)
+      assert.ok(d.x.every(Number.isFinite))
+    }
+    advance(60,[0,0,0])
+    const floating=d.x[tip+1]
+    advance(120,[0,-981,0])
+    assert.ok(d.x[tip+1]<floating-10,item.name)
+    assert.ok(d.x[other+1]>19,item.name)
+    const hanging=d.x[tip],height=d.x[tip+1],saved=d.pack()
+    advance(45,[900,-981,0])
+    assert.ok(d.x[tip]>hanging+4,item.name)
+    d.restore(saved,p)
+    assert.ok(Math.abs(d.x[tip+1]-height)<.06)
+    d.configure(initial)
+    assert.ok(d.offset.every(v=>v===0))
+  }
+})
+
+test('opening releases front constraints but retains the back and allows cancellation',()=>{
+  for(const item of [outfits.bra,outfits.lace,outfits.leather,outfits.cross,outfits.bustier,outfits.corset]){
+    const d=fitted(item),p={...initial,fit:4},g=[0,-981,0]
+    const crosses=(edges,front)=>{
+      const r=d.rest
+      for(let i=0;i<edges.length;i+=3){
+        const a=edges[i],b=edges[i+1]
+        if((r[a]>0)!==(r[b]>0)&&front*r[a+2]>5&&front*r[b+2]>5)return true
+      }
+      return false
+    }
+    assert.ok(crosses(d.links,1))
+    const closed=d.pack()
+    d.configure(initial,{kind:'clasp',progress:.65})
+    for(let i=0;i<20;i++)d.step(1/120,initial,g)
+    d.configure(initial)
+    assert.deepEqual(d.pack(),closed)
+    d.configure(p)
+    assert.ok(!crosses(d.links,1)&&!crosses(d.bend,1))
+    assert.ok(crosses(d.links,-1))
+    for(let i=0;i<90;i++)d.step(1/120,p,g)
+    d.render(p)
+    const position=d.layer.geo.attributes.position
+    const [a,b]=d.join.anchors
+    assert.ok(position.getX(b)-position.getX(a)>8,item.name)
+    d.configure(initial)
+    assert.ok(crosses(d.links,1))
   }
 })
 

@@ -31,8 +31,8 @@ Start playback and choose **Take off (8)**, the shirt with a down arrow. The han
 
 | Grab | Gesture | Result |
 | --- | --- | --- |
-| Gold clasp in the middle of the front band | Drag sideways | The two halves separate and support decreases on both sides. |
-| Upper part of one narrow strap near the shoulder | Drag down or out | The strap slips onto the upper arm. Support decreases on that side only. Repeat on the other shoulder if desired. |
+| Gold clasp in the middle of the front band | Drag sideways | The front panels swing apart around the sides. The back stays connected. |
+| Upper part of one narrow strap near the shoulder | Drag down or out | The released strap hangs in a loop from its two ends. The other strap stays on the shoulder. |
 | Other fabric, such as the side of a cup or a dress hem | Drag up or down | The whole outfit comes off, including any skirt. You can skip the clasp and straps. |
 | Exposed pastie | Drag in any direction | The patch curls up from the grip and detaches. The other patch stays in place. |
 
@@ -46,7 +46,11 @@ Each garment has its own mesh with stretch and bending constraints. The solver c
 
 The bodice and skirt of a dress meet at the waist. The hem swings with inertia. Large folds follow the mesh. Fine procedural wrinkles flatten under tension. The contact calculation samples the skin locally and does not solve cloth self-collisions. Tight folds, abrupt changes in shape or extreme dragging may still produce artifacts. Support and compression act separately on the tissue model according to each garment's coverage.
 
-After a slide the solver stores local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams. Opening the clasp separates the front of the render mesh. Strap motion follows a prescribed path around the shoulder. These gestures adjust support in the tissue solver. The underlying cloth lattice stays connected, and the arms do not articulate. Whole-garment removal gathers the cloth around a moving outline of the torso.
+After a slide the solver stores local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams.
+
+The hand guides the strap over the shoulder. On release, the cloth solver frees the shoulder nodes and keeps both ends sewn to the garment. Gravity, torso acceleration, rotation, air resistance and skin contact determine the motion. Try releasing just one strap at rest, then switch to running. Reduce **Gravity** to see the difference in the hanging loop.
+
+Opening the clasp disconnects stretch and bending constraints across the front seam. Each panel has an elastic opening bias around its side seam. Fabric tension affects the opening angle. The panels can then move independently while remaining joined at the back. Both gestures reduce support on the affected side. The arms do not articulate and the solver omits cloth self-collision. Whole-garment removal uses a separate approximation that gathers the cloth around a moving outline of the torso.
 
 Choose crosses, hearts, stars, flowers, circles, diamonds or butterflies under Clothing. Adjust their size and color. Pull and Slide leave both patches attached. If fabric covers a patch, move the fabric aside or remove it first. Use **Take off (8)** to peel each exposed patch separately.
 

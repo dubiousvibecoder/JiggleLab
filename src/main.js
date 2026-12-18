@@ -12,7 +12,7 @@ let playing=true,recording=false,time=0,phase=0,credit=0,changed=0
 let frames=[],samples=[],savedLive,resumeFabric,index=0,recordTime=0
 const pose=new Float64Array(6),poseV=pose.slice()
 const torsoFrame=new TorsoFrame()
-let drive=[0,-981,0]
+let drive=[0,-981,0],clothInertia
 const swing=[0,0],swingRate=[0,0]
 const transition={}
 function motion(dt){
@@ -30,6 +30,7 @@ function tick(dt,contacts){
  motion(dt)
  const inertia=torsoFrame.sample(root.matrixWorld,dt,p)
  drive=inertia.drive
+ clothInertia=inertia
  // A damped pendulum at the hem, relative to the moving waist.
  for(let j=0;j<2;j++){
    const q=j*2
@@ -234,7 +235,7 @@ function frame(now){
  }
  if(state.replay)controller.replay(frames[index].contact)
  const current=state.replay?{...frames[index],censor:p.censor||frames[index].censor}:p
- scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric)
+ scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric,clothInertia)
  resumeFabric=null
  if(frames.length&&!state.replay&&frames.at(-1).fabric===undefined){
    const fabric=scene.clothing.snapshot()

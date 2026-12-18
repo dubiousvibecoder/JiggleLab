@@ -22,7 +22,7 @@ export function dragPart(part,dx,dy,height){
 }
 
 // Split only triangles crossing the front seam, leaving the back continuous.
-export function seam(geo,hem,id){
+export function seam(geo,hem){
   const closed=geo.index,t=closed.array,r=geo.attributes.original.array
   const open=[]
   const anchors=[0,0],best=[Infinity,Infinity]
@@ -36,40 +36,36 @@ export function seam(geo,hem,id){
     if(r[a+2]>4&&Math.min(r[a],r[b],r[c])<=0&&Math.max(r[a],r[b],r[c])>0)continue
     open.push(t[i],t[i+1],t[i+2])
   }
+  // Track the horizontal direction of each half of the clasp as it turns.
+  const guides=anchors.map((a,k)=>{
+    let index=a,min=Infinity
+    for(let i=0;i<r.length;i+=3){
+      if(r[i+2]<4||+(r[i]>0)!==k)continue
+      const d=(r[i]-r[3*a]-(k?1:-1)*1.2)**2+(r[i+1]-r[3*a+1])**2
+      if(d<min){index=i/3;min=d}
+    }
+    return index
+  })
   geo.setIndex(open)
   const split=geo.index
   geo.setIndex(closed)
-  return {anchors,closed,split,id}
+  return {anchors,guides,closed,split}
 }
 
-export function loosen(geo,join,p,action,time){
-  const r=geo.attributes.original.array,v=geo.attributes.position.array
-  const amount=bit=>(p.fit&bit)?1:action?.bit===bit?action.progress:0
-  const gap=amount(clasp),left=amount(1),right=amount(2)
-  geo.setIndex(gap>.02?join.split:join.closed)
-  if(!gap&&!left&&!right)return
-  for(let i=0;i<v.length;i+=3){
-    const x=r[i],y=r[i+1],z=r[i+2],side=x>0?1:-1
-    if(gap&&z>4){
-      const w=gap*(1-T.MathUtils.smoothstep(Math.abs(x),0,10))*T.MathUtils.smoothstep(z,4,8)
-      v[i]+=side*2.15*w
-      v[i+1]-=1.55*w
-      v[i+2]+=1.65*w
-    }
-    const drop=x>0?right:left
-    if(!drop||y<7)continue
-    // Roll over the shoulder cap before settling outside the upper arm.
-    const f=T.MathUtils.smoothstep(y,8,23)
-    const w=drop*f
-    const outer=T.MathUtils.smoothstep(drop,.48,1)
-    const across=Math.abs(x)-(join.id>=4?10+.08*(y-12):10.35)
-    const turn=outer*T.MathUtils.smoothstep(y,9,15)
-    const width=Math.max(-1.2,Math.min(1.2,across))
-    v[i]+=side*(w*(13.4+.15*Math.sin(5*time+side))-turn*width)
-    v[i+1]+=f*2*Math.sin(Math.PI*drop)-turn*width
-    v[i+1]+=outer*T.MathUtils.smoothstep(y,8,14)*(10.2-y+.6*Math.cos(6*f)+.32*Math.cos(5*time+side))
-    v[i+2]+=w*Math.max(-1,Math.min(1,(z+1)*.68))*4.5
-  }
+// The hand carries the strap over the arm. At release these coordinates
+// become initial conditions, never targets for the free cloth.
+export function carryStrap(v,i,r,id,progress){
+  const x=r[i],y=r[i+1],z=r[i+2],side=x>0?1:-1
+  if(y<=8)return
+  const f=T.MathUtils.smoothstep(y,8,23)
+  const outer=T.MathUtils.smoothstep(progress,.48,1)
+  const across=Math.abs(x)-(id>=4?10+.08*(y-12):10.35)
+  const turn=outer*T.MathUtils.smoothstep(y,9,15)
+  const width=Math.max(-1.2,Math.min(1.2,across))
+  v[i]+=side*(progress*f*14.3-turn*width)
+  v[i+1]+=f*2*Math.sin(Math.PI*progress)-turn*width
+  v[i+1]+=outer*T.MathUtils.smoothstep(y,8,14)*(10.5-y)
+  v[i+2]+=progress*f*Math.max(-1,Math.min(1,(z+1)*.68))*4.5
 }
 
 // Lift the picked edge first. The bend travels across the original patch

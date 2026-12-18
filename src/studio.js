@@ -155,7 +155,7 @@ export function studio(canvas,axes){
    wire.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(bodies[0].x.length*2),3))
    wire.geometry.setIndex(ids);wire.frustumCulled=false
  }
- function draw(p,display,pads,swing,time,drive,pull,replay){
+ function draw(p,display,pads,swing,time,drive,pull,replay,inertia){
    const item=outfit(p)
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
    const target=1+.54*range+(item?.skirt ? .29 : 0)
@@ -194,7 +194,7 @@ export function studio(canvas,axes){
      }
    }
    model.update(display.heat,pads)
-   clothing.update(model.geo,item,p,swing,time,drive,pull,replay)
+   clothing.update(model.geo,item,p,swing,time,drive,pull,replay,inertia)
    renderer.render(scene,camera)
  }
  const ray=new T.Raycaster()
