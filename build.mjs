@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {readFileSync as read,writeFileSync,mkdirSync} from 'node:fs'
+import {readFileSync as read,writeFileSync,mkdirSync,copyFileSync} from 'node:fs'
 const options={bundle:true,minify:true,write:false,legalComments:'none',format:'iife',target:['safari16','chrome100','firefox110']}
 const worker=await build({...options,entryPoints:['src/resize.js']})
 const js=await build({...options,entryPoints:['src/main.js'],define:{RESIZE_SOURCE:JSON.stringify(worker.outputFiles[0].text)}})
@@ -9,3 +9,4 @@ const page=read('src/index.html','utf8').replace('/*css*/',()=>fonts+read('src/s
 writeFileSync('JiggleLab.html',page)
 mkdirSync('dist',{recursive:true})
 writeFileSync('dist/index.html',page)
+copyFileSync('docs/media/social-preview.jpg','dist/social-preview.jpg')
