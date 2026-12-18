@@ -17,6 +17,11 @@
 
 Open the demo in a **WebGL 2** browser on desktop or mobile. No account is required.
 
+### Move your phone or share a setup
+
+- **[Try Gyroscope](https://jigglelab.pages.dev/#jl=1&mode=gyro)** on a phone. Hold it steady and tap **Enable motion** in **Settings → Motion**. Tilt to rotate the torso, move the phone to apply acceleration, or tap **Recenter** to change the neutral position.
+- **Presets → Copy link** captures the current settings without saving a named preset. Send the link to open the same configuration on another device. [Try a running setup](https://jigglelab.pages.dev/#jl=1&mode=run&freq=2.6&cloth=true). Sensor access, recordings and live gestures stay local.
+
 ### Install and use offline
 
 1. Open [JiggleLab](https://jigglelab.pages.dev/) and tap **Install** in the top bar. On narrow screens, look for the download arrow.
@@ -51,7 +56,7 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 | Area | Controls |
 | --- | --- |
-| Motion | Rest, walking, running, jumping and bending. Adjust cadence, sway, amplitude and external acceleration. |
+| Motion | Rest, walking, running, jumping, bending and phone motion. Adjust cadence, sway, amplitude, external acceleration and sensor sensitivity. |
 | Shape | Vary size, sag, lower fullness, spacing, projection and asymmetry independently. Censorship starts on. |
 | Tissue | Explore elasticity, damping, density, volume preservation, ligament stiffness and skin stiffness. |
 | Contact | Grab a point, press the surface or close a five-finger hand. Pin a grip and orbit the camera to inspect it. |

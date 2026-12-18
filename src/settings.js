@@ -1,7 +1,8 @@
 // Label, initial value, minimum, maximum, step, unit
 export const ranges={
+  tiltGain:['Tilt sensitivity',100,0,200,1,'%'],shakeGain:['Acceleration sensitivity',100,0,200,1,'%'],
   speed:['Speed',1,.1,2,.05,'×'], amplitude:['Amplitude',100,0,200,1,'%'],
-  freq:['Frequency',1.7,.3,3.5,.1,'Hz'],sway:['Sway',5,0,20,.5,'°'],
+  freq:['Frequency',1.7,.3,3.5,.05,'Hz'],sway:['Sway',5,0,20,.5,'°'],
   breastSize:['Breast size',100,55,150,1,'%'],
   sag:['Sag',25,0,100,1,'%'],fullness:['Lower fullness',65,0,100,1,'%'],
   mass:['Base mass',.5,.15,1.8,.01,'kg'],elastic:['Elasticity',60,0,100,1,'%'],
@@ -25,7 +26,7 @@ export const ranges={
 }
 export const initial={...Object.fromEntries(Object.entries(ranges).map(([k,r])=>[k,r[1]])),mode:'walk',cloth:false,garment:'sport',tint:'#246071',pasties:'',patchTint:'#a52151',
   censor:true,nippleTint:'#796e9a',areolaTint:'#978fae'}
-export const modes={rest:'Rest',walk:'Walk',run:'Run',jump:'Jump',bend:'Bend'}
+export const modes={rest:'Rest',walk:'Walk',run:'Run',jump:'Jump',bend:'Bend',gyro:'Gyroscope'}
 export const presets={'Default model':{},'Light jog':{mode:'run',freq:2.6,cloth:true},'Unsupported jumps':{mode:'jump',freq:1.25},'Zero gravity':{mode:'rest',gravity:0,drag:1},'Soft tissue':{elastic:26,ligament:26,skin:25,stretch:72,viscosity:22}}
 export const sections=[
   ['activity','Motion',['mode','speed','amplitude','freq','sway']],

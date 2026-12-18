@@ -17,6 +17,15 @@ To install [JiggleLab](https://jigglelab.pages.dev/), tap **Install** in the hea
 - Tap the pin before grabbing to maintain contact when you lift your finger. Tap × to release. The Contact panel includes depth and finger curl. With Move torso selected, use + and − to adjust depth.
 - On slower devices, try lowering Mesh resolution and Iterations under Simulation.
 
+## Phone motion
+
+Open [Gyroscope mode](https://jigglelab.pages.dev/#jl=1&mode=gyro) on a phone or select **Settings → Motion → Gyroscope**. Hold the phone at a comfortable angle, tap **Enable motion** and grant access if prompted. The first orientation becomes the neutral pose. Keep playback running at **1×** for a direct response.
+
+- **Tilt sensitivity** scales rotation relative to the neutral pose. Tap **Recenter** to change it. Rotating the screen also resets the reference.
+- **Acceleration sensitivity** scales the inertial load on tissue and clothing. The app uses linear acceleration without gravity. Set either sensitivity to zero to isolate the other effect.
+- The status shows which sensors are providing data. When orientation is unavailable the app can integrate angular rates, which may drift over time. Recenter as needed. If no readings arrive, check motion permissions and open the HTTPS site in your phone browser.
+- **Stop motion**, choosing another mode or putting the app in the background stops sensor input. Enable it again to resume.
+
 ## Clothing
 
 Choose a sports bra, cupped bra, lace bralette, leather or crossed harness, satin or ribbed dress, latex bodysuit, latex bustier or lace-up corset. Each garment has a default color, support and compression. Pick a swatch or use the color wheel. Save combinations in Presets. Earlier sports bra presets are supported.
@@ -91,6 +100,10 @@ Combine the mesh, stress map and force arrows or select Surface to clear the ove
 For running, try a slower playback rate. The [trajectory report](Trajectories.html) compares recorded model configurations with study data. Change projection or scrub through the stride. The report uses fixed data and is independent of the current settings.
 
 ## Presets and recording
+
+To share the current setup, choose **Presets → Copy link**, then paste the link into a message. If automatic copying is blocked, copy the selected address manually. The downloadable HTML creates links to the hosted JiggleLab app.
+
+The part after `#jl=1` contains settings that differ from the defaults. Anyone with the link can read them. Opening the link restores the model parameters, motion mode, clothing, clasp, strap and patch selections. It starts a new simulation with censorship on. Sensor permission, calibration, recordings, camera position, hand contact and momentary cloth deformation are excluded. A gyro link requires the recipient to enable motion. Copy a fresh link after changing settings.
 
 - Save named settings in Presets. Browser local storage may become unavailable after moving the file, switching browsers or clearing site data.
 - The red button starts or stops recording. The adjacent button replays the clip. Press it again to return to the live scene. Pause, single-step and camera controls work during replay.

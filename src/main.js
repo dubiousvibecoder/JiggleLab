@@ -4,8 +4,12 @@ import {studio} from './studio.js'
 import {controls} from './control.js'
 import {Tissue} from './physics.js'
 import {TorsoFrame,advancePose} from './motion.js'
+import {PhoneMotion} from './gyro.js'
+import {readConfiguration} from './share.js'
 
-const p={...initial},state={bodies:[],replay:false},display={wire:false,heat:false,vectors:false}
+const shared=readConfiguration(location.hash)
+const phone=new PhoneMotion()
+const p={...initial,...shared},state={bodies:[],replay:false},display={wire:false,heat:false,vectors:false}
 const scene=studio($('view'),$('axes')),root=scene.root
 const controller=controls(scene,$('view'),p,state,notice)
 let playing=true,recording=false,time=0,phase=0,credit=0,changed=0
@@ -17,7 +21,8 @@ const swing=[0,0],swingRate=[0,0]
 const transition={}
 function motion(dt){
  phase+=Math.PI*2*dt*p.freq*p.speed
- advancePose(phase,p,controller.pose,dt,pose,poseV,transition)
+ const target=p.mode==='gyro'?phone.drivePose(controller.pose,dt,p,performance.now()):controller.pose
+ advancePose(phase,p,target,dt,pose,poseV,transition)
  setPose(pose,controller.turn.advance(dt))
 }
 function setPose(a,turn=controller.turn.current){
@@ -29,6 +34,7 @@ function setPose(a,turn=controller.turn.current){
 function tick(dt,contacts){
  motion(dt)
  const inertia=torsoFrame.sample(root.matrixWorld,dt,p)
+ if(p.mode==='gyro')phone.applyAcceleration(inertia,p.shakeGain)
  drive=inertia.drive
  clothInertia=inertia
  // A damped pendulum at the hem, relative to the moving waist.
@@ -156,8 +162,9 @@ function change(key){
  }
  return true
 }
-ui(p,change,values=>{exitReplay();Object.assign(p,{fit:0,peeled:0},values);rebuild()})
+ui(p,change,values=>{exitReplay();Object.assign(p,{fit:0,peeled:0},values);rebuild()},phone)
 rebuild()
+if(shared!==undefined)notice(shared?'Shared configuration loaded':'Invalid configuration link · Defaults loaded')
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>controller.choose(b.dataset.tool))
 $('camera').onchange=()=>{
  if($('camera').value==='custom')return

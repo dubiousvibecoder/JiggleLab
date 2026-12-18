@@ -98,6 +98,14 @@ input[type=range]::-moz-range-track{height:4px;background:linear-gradient(to rig
 input[type=range]::-moz-range-thumb{border:0;background:var(--mint)}
 .mode{border:1px solid #ffffff17;background:#202832;height:39px;border-radius:9px;padding:0 12px;gap:10px}
 .mode select{flex:1}
+#gyroPanel p{font-size:12px;color:var(--muted);line-height:1.5}
+#gyroPanel .row{gap:8px;flex-wrap:wrap}
+#gyroPanel button{flex:1 0 auto;padding:0 10px}
+#gyroPanel .setting,.mode+#gyroPanel+.setting{margin-top:15px}
+#enableGyro,#copyLink{color:var(--mint);background:#55e5c712;border-color:#55e5c74d}
+.shareRow{justify-content:space-between;margin-bottom:10px;gap:8px}
+#shareStatus{color:var(--mint);font-size:12px}
+#shareStatus:not(:empty){margin:8px 0 14px}
 .more{border:none!important;padding:0!important}
 .more summary{font-size:12px;color:#94a5b9;height:21px;gap:6px;font-weight:600}
 .more summary svg:last-child{margin:0}

@@ -3,6 +3,8 @@ import {ranges,modes,sections,initial,presets} from './settings.js'
 import {shape,tissueMass} from './physics.js'
 import {outfits,wear} from './wardrobe.js'
 import {decals} from './patterns.js'
+import {bindPhone} from './gyro.js'
+import {configurationLink,readConfiguration} from './share.js'
 const icons={slide:MoveHorizontal,pin:Pin,bookmark:Bookmark,down:ChevronDown,help:CircleHelp,box:Box,orbit:Orbit,move:Move,hand:Hand,grab:HandGrab,press:Pointer,focus:Scan,reset:RotateCcw,pause:Pause,play:Play,step:StepForward,replay:Repeat2,panel:PanelRight,settings:SlidersHorizontal,activity:Activity,layers:Layers,shirt:Shirt,dna:Dna,earth:Earth,cpu:Cpu,chart:ChartSpline,expand:Maximize2,minus:Minus,close:X,trash:Trash2,sphere:Volleyball,mesh:Waypoints,heat:Flame,vectors:Move3d,body:PersonStanding,walk:Footprints,plus:Plus,stop:Square}
 export const $=id=>document.getElementById(id)
 export function icon(el,key){
@@ -17,7 +19,7 @@ export function notice(text){
  $('tip').textContent=text;$('tip').hidden=false
  toast=setTimeout(()=>$('tip').hidden=true,3200)
 }
-export function ui(p,change,apply){
+export function ui(p,change,apply,phone){
  const settings=$('settings')
  function field(key){
    if(key==='censor')return '<label class="row switch">Censorship<input id="censor" type="checkbox" checked></label>'
@@ -43,6 +45,11 @@ export function ui(p,change,apply){
    settings.append(details)
    details.ontoggle=()=>{if(i>1&&details.open)details.scrollIntoView({block:'nearest',behavior:'smooth'})}
  })
+ const modeRow=$('mode').closest('label')
+ modeRow.insertAdjacentHTML('afterend',`<div id="gyroPanel" hidden>
+   <p role="status"></p><div class="row"><button class="box" id="enableGyro">Enable motion</button><button class="box" id="recenter" disabled>Recenter</button></div>
+   ${field('tiltGain')}${field('shakeGain')}</div>`)
+ const phoneMode=bindPhone(phone,$('gyroPanel'))
  document.querySelectorAll('[data-i]').forEach(el=>icon(el,el.dataset.i))
  for(const b of document.querySelectorAll('[data-hex]'))b.onclick=()=>{
    $('tint').value=b.dataset.hex
@@ -107,6 +114,10 @@ export function ui(p,change,apply){
    for(const b of document.querySelectorAll('[data-hex]'))b.classList.toggle('picked',b.dataset.hex===p.tint)
    for(const k of ['support','compression','taut','folds','slipRate','pull'])$(k).closest('label').hidden=!p.cloth
    $('mode').value=p.mode
+   const gyro=p.mode==='gyro'
+   phoneMode(gyro)
+   for(const key of ['speed','amplitude'])$(key).closest('label').hidden=gyro
+   $('freq').closest('.more').hidden=gyro
  }
  const refit=document.createElement('button')
  refit.id='refit';refit.className='box'
@@ -120,7 +131,7 @@ export function ui(p,change,apply){
    const val=e.target.type==='range'?+e.target.value:e.target.type==='checkbox'?e.target.checked:e.target.value
    if(!change(key,val)){sync();return}
    p[key]=val
-   if(key==='mode')p.freq=({walk:1.7,run:2.6,bend:.55,jump:1.25,rest:1.7})[val]
+   if(key==='mode'&&val!=='gyro')p.freq=({walk:1.7,run:2.6,bend:.55,jump:1.25,rest:1.7})[val]
    sync()
  }
  $('defaults').onclick=()=>{apply(initial);sync();notice('Settings reset')}
@@ -147,6 +158,8 @@ export function ui(p,change,apply){
    article.innerHTML=`<p><strong>View</strong> · Right-drag to orbit and scroll to zoom. Press F to reset the camera. When paused or replaying, dragging with the rotate tool also moves the camera.</p>
    <p><strong>Model</strong> · Rotate the model (1) or move the torso (2). With Move selected, hold Shift to rotate or scroll to adjust depth. Press R to restart.</p>
    <p><strong>Touch</strong> · Drag with one finger to use a tool. Orbit with two fingers or pinch to zoom. Tap the pin before a grab to hold it. Tap × to release.</p>
+   <p><strong>Gyroscope</strong> · Choose Gyroscope under Motion, hold your phone steady and tap Enable motion. Tilt or move the phone. Tap Recenter to set a new neutral pose.</p>
+   <p><strong>Share</strong> · Presets → Copy link shares your current settings. Recordings, sensor data and permissions stay on your device. Shared links open with censorship on.</p>
    <p><strong>Grab (3) and press (4)</strong> · Drag on the breast surface. Scroll to change contact depth. Start a grab with Shift to pin a point. Esc clears all pins.</p>
    <p><strong>Hand (5)</strong> · Hold to squeeze. Scroll to curl the fingers or hold Shift while scrolling to adjust depth. Reduce hand opacity in Contact to see the surface.</p>
    <p><strong>Pull fabric (6)</strong> · Choose a garment, then hold and drag to lift it. Scroll while holding or adjust Pull distance in Clothing.</p>
@@ -172,8 +185,32 @@ export function ui(p,change,apply){
    try{localStorage.setItem(presetKey,JSON.stringify(saved));return true}
    catch{notice('Local storage is unavailable');return false}
  }
+ window.addEventListener('hashchange',()=>{
+   const config=readConfiguration(location.hash)
+   if(config===undefined)return
+   if(!config){notice('Invalid configuration link');return}
+   phoneMode(false)
+   apply(config)
+   sync()
+   modal.close()
+   notice('Shared configuration loaded')
+ })
  $('presets').onclick=function show(){
-   article.replaceChildren()
+   article.innerHTML='<div class="row shareRow"><strong>Current settings</strong><button class="box" id="copyLink">Copy link</button></div><input readonly hidden id="shareUrl" aria-label="Configuration link"><div id="shareStatus" role="status"></div>'
+   const copy=$('copyLink'),link=$('shareUrl'),status=$('shareStatus')
+   copy.onclick=async()=>{
+     const base=location.protocol==='file:'?document.querySelector('link[rel=canonical]').href:location.href
+     link.value=configurationLink(p,base)
+     try{
+       await navigator.clipboard.writeText(link.value)
+       status.textContent='Link copied · Ready to share'
+     }catch{
+       link.hidden=false
+       link.focus()
+       link.select()
+       status.textContent='Select and copy the link above.'
+     }
+   }
    function add(name,values,index){
      const row=document.createElement('div'),btn=document.createElement('button')
      row.className='saved';btn.textContent=name
