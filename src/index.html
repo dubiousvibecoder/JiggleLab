@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10141a">
+<title>JiggleLab — Soft Tissue Simulator</title>
+<style>/*css*/</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="35" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round">
+  <path d="M3 18Q8 3 18 9T33 8M3 24Q8 9 18 15T33 14M3 30Q8 15 18 21T33 20"/></svg>JiggleLab</div>
+  <span class="tagline">Soft Tissue Simulator</span>
+  <div class="spacer"></div><div id="live"><i></i><span id="fps">— FPS</span></div>
+  <button class="box" id="wardrobe" title="Clothing"><i data-i="shirt"></i>Clothing</button>
+  <button class="box" id="presets"><i data-i="bookmark"></i>Presets<i data-i="down"></i></button>
+  <button data-i="help" id="help" title="Help"></button>
+</header>
+<main>
+  <section id="stage" aria-label="Interactive model">
+    <canvas id="view"></canvas>
+    <div id="top">
+      <label class="glass select"><i data-i="box"></i><select id="camera" aria-label="Camera view"><option value="default">Perspective</option><option value="custom" hidden>Free</option><option value="front">Front</option><option value="side">Side</option><option value="back">Back</option><option value="top">Top</option></select><i data-i="down"></i></label>
+      <div class="glass row" id="display">
+        <button id="surface" class="selected" title="Surface" data-i="sphere"></button>
+        <button id="wire" title="Physics mesh" data-i="mesh"></button>
+        <button id="heat" title="Stress map" data-i="heat"></button>
+        <button id="vectors" title="Force vectors" data-i="vectors"></button>
+      </div>
+    </div>
+    <div class="glass" id="touchActions" hidden>
+      <button id="lock" aria-pressed="false" title="Pin contact"><i data-i="pin"></i></button>
+      <button id="release" title="Release"><i data-i="close"></i></button>
+      <button data-z="2" title="Move torso forward"><i data-i="plus"></i></button>
+      <button data-z="-2" title="Move torso back"><i data-i="minus"></i></button>
+    </div>
+    <canvas id="axes" width="176" height="176"></canvas>
+    <div id="tools" class="glass">
+      <button data-tool="orbit" title="Rotate model (1) · Right-drag to orbit" data-i="orbit" class="selected"></button>
+      <button data-tool="move" title="Move torso (2) · Shift to rotate" data-i="move"></button>
+      <hr>
+      <button data-tool="grab" title="Grab soft tissue (3)" data-i="grab"></button>
+      <button data-tool="press" title="Press (4)" data-i="press"></button>
+      <button data-tool="hand" title="Squeeze with hand (5)" data-i="hand"></button>
+      <button data-tool="fabric" title="Pull fabric (6)" aria-label="Pull fabric" data-i="shirt"></button>
+      <button data-tool="slide" title="Slide fabric (7)" aria-label="Slide fabric" data-i="slide"></button>
+      <button data-tool="remove" title="Take off clothing (8) · Drag up or down" aria-label="Take off clothing">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8">
+          <path d="M4 10 2 9l2-5 5-2c.5 4 5.5 4 6 0l6 2 2 5-4 2v3M5 10v11h8M18 14v8m-4-4 4 4 4-4"/>
+        </svg>
+      </button>
+      <hr>
+      <button id="focus" title="Reset view (F)" data-i="focus"></button>
+    </div>
+    <div id="removalMeter" class="glass" role="status" hidden></div>
+    <div id="scale" class="glass" hidden>Relative stress<div></div><span>Low</span><span>High</span></div>
+    <div id="chart" class="glass">
+      <div class="row"><i data-i="chart"></i><select id="metric" aria-label="Chart"><option>Displacement</option><option>Velocity</option><option>Acceleration</option></select><i data-i="down"></i><span class="spacer"></span><button id="expand" title="Expand chart" data-i="expand"></button><button id="hideChart" title="Collapse chart" data-i="minus"></button></div>
+      <canvas id="plot"></canvas>
+      <div class="legend"><span>Left</span><span>Right</span><b id="units">mm</b></div>
+      <div class="plotAxis" aria-label="Chart axis"><button data-axis="0" title="Left and right">X</button><button data-axis="1" class="selected" title="Up and down">Y</button><button data-axis="2" title="Forward and back">Z</button><output id="span" title="Peak-to-peak range for left and right over the visible interval"></output></div>
+    </div>
+    <div id="player" class="glass row">
+      <button id="reset" title="Restart (R)" data-i="reset"></button>
+      <button id="play" title="Pause (Space)" data-i="pause"></button>
+      <button id="step" title="Step forward (.)" data-i="step"></button>
+      <output id="timer">00:00.00</output>
+      <label class="select"><select aria-label="Playback speed" id="rate"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><i data-i="down"></i></label>
+      <em></em>
+      <button id="record" title="Start recording"><i></i></button>
+      <button id="replay" title="Replay recording" data-i="replay" disabled></button>
+    </div>
+    <div id="tip" hidden></div><button id="showPanel" class="glass" data-i="panel" title="Settings" hidden></button>
+  </section>
+  <aside class="glass">
+    <div class="panelHead row"><i data-i="settings"></i>Settings<span class="spacer"></span><button id="defaults" title="Reset settings" data-i="reset"></button><button id="hidePanel" title="Hide panel" data-i="panel"></button></div>
+    <div id="settings"></div>
+  </aside>
+</main>
+<nav id="dock" aria-label="Simulator panels">
+  <button data-panel="settings"><i data-i="settings"></i>Settings</button>
+  <button data-panel="clothes"><i data-i="shirt"></i>Clothing</button>
+  <button data-panel="contact"><i data-i="hand"></i>Contact</button>
+  <button data-panel="chart"><i data-i="chart"></i>Chart</button>
+</nav>
+<dialog id="modal"><div class="row"><h2></h2><span class="spacer"></span><button id="close" title="Close" data-i="close"></button></div><article></article></dialog>
+<script>/*bundle*/</script>
+</body></html>

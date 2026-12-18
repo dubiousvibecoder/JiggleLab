@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JiggleLab · Motion trajectories</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:26px 4%;max-width:1320px;color:#e7f0fc;background:#0d1219;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.row,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-1px}h2{font-size:17px}strong,a{color:#50e1c5}
+button,select{font:inherit;cursor:pointer;padding:7px 14px;border-radius:9px;color:inherit;border:1px solid #33404e;background:#1c2633}
+button[aria-pressed=true]{background:#50e1c5;color:#082b29;border-color:#50e1c5}button:hover,select:hover{border-color:#50e1c5}
+section{border:1px solid #303b49;padding:18px;border-radius:16px;background:#141c26;min-width:0}
+p,small{color:#afc0d5}p{margin:10px 0}small{font-size:13px}main{display:grid;grid-template-columns:1.65fr 1fr;gap:14px;margin:14px 0}
+.toolbar{justify-content:flex-start;margin-top:17px}.legend{display:flex;gap:18px;flex-wrap:wrap}.legend span:before{content:"";display:inline-block;width:18px;border-bottom:3px solid;margin:0 6px 4px 0}
+input{flex:1;min-width:90px;accent-color:#50e1c5;cursor:pointer}output{width:4em}svg{display:block;width:100%;overflow:visible;margin-top:8px}svg text{font:13px system-ui;fill:#acbfd4}
+#metrics{display:flex;flex-wrap:wrap;gap:24px;margin-top:12px}#metrics b{display:block;font-size:20px;font-weight:580}
+#metrics small{display:block}#note{margin-top:12px}.legend span:first-child:before{border-bottom-style:dashed}
+@media(max-width:840px){main{grid-template-columns:1fr}#space{max-width:440px;margin:auto}#metrics{gap:15px}section{padding:14px}}
+</style>
+<header><h1><strong>JiggleLab</strong>  /  Motion trajectories</h1><div><button id="run">Run</button> <button id="walk">Walk</button></div></header>
+<p id="subtitle"></p>
+<section>
+<div class="row"><h2>Root mean square error, mm</h2><div class="legend"><span style="color:#ac9aed">Before</span><span style="color:#51e2c4">After</span><span style="color:#ffc66e">Study</span></div></div>
+<div id="metrics"></div>
+</section>
+<main>
+<section><div class="row"><h2>Displacement relative to the torso, mm</h2><small>Two-step stride</small></div>
+<svg id="time" viewBox="0 0 660 370" role="img" aria-label="Displacement along X, Y and Z over one stride"></svg></section>
+<section><div class="row"><h2>Trajectory, mm</h2>
+<select id="plane" aria-label="Projection"><option value="01">Front · XY</option><option value="21" selected>Side · ZY</option><option value="02">Top · XZ</option></select></div>
+<svg id="space" viewBox="0 0 380 350" role="img" aria-label="Trajectory projected onto the selected plane"></svg></section>
+</main>
+<div class="toolbar"><button id="play">▶ Play</button><label for="phase">Phase</label><input type="range" id="phase" min="0" max="99" value="25"><output id="read"></output></div>
+<p id="note"></p>
+<small>Average strides use the unsupported model at 100% size. Each coordinate is centered on its mean. A single time shift aligns all three axes for each version without rescaling movement. The dots mark the same phase. Drag the slider to inspect the stride. These data were used for calibration, so independent validation is still needed.</small>
+<script>
+const data=__DATA__
+const $=id=>document.getElementById(id)
+const colors=['#ac9aed','#51e2c4','#ffc66e']
+let mode='run',timer
+const fmt=x=>x.toFixed(1)
+const label=(x,y,s,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+s+'</text>'
+const line=(x,y,u,v,color='#303d4e')=>'<path d="M'+x+' '+y+' L'+u+' '+v+'" stroke="'+color+'"/>'
+function curves(paths,xy){
+  return paths.map((path,k)=>{
+    let pen=false,d='',dot=''
+    path.forEach((row,i)=>{
+      const pair=xy(row,i)
+      if(pair.includes(null)){pen=false;return}
+      const [x,y]=pair
+      d+=(pen?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)
+      pen=true
+      if(i===+$('phase').value)dot='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+colors[k]+'" stroke="#111923" stroke-width="1.4"/>'
+    })
+    return '<path d="'+d+'" fill="none" stroke="'+colors[k]+'" stroke-linejoin="round" stroke-width="2.25" '+(k?'':'stroke-dasharray="5 4"')+'/>'+dot
+  }).join('')
+}
+function draw(){
+  const {before,after,ref}=data[mode],paths=[before.path,after.path,ref]
+  const phase=+$('phase').value
+  $('read').textContent=phase+' %'
+  let time='',space=''
+  const x=i=>48+6*i
+  for(let i=0;i<=100;i+=20)time+=line(x(i),22,x(i),340)+label(x(i),362,i+'%')
+  ;['X · Lateral','Y · Vertical','Z · Forward and back'].forEach((name,j)=>{
+    const cy=65+j*115,range=[20,35,20][j]
+    const y=v=>v==null?null:cy-v*42/range
+    time+=label(48,cy-47,name,'start')
+    for(const v of [-range,0,range])time+=line(48,y(v),648,y(v),v?'#273442':'#4e6179')+label(38,y(v)+4,v,'end')
+    time+=curves(paths,(row,i)=>[x(i),y(row[j])])
+  })
+  $('time').innerHTML=line(x(phase),22,x(phase),340,'#8b9db1')+time
+  const [u,v]=Array.from($('plane').value,Number),s=v===1?4.85:7.4
+  for(let i=-30;i<=30;i+=10){
+    const a=190+i*s,b=175-i*s
+    if(a>20&&a<360)space+=line(a,16,a,334,i?'#2d3b4b':'#62778f')+label(a,349,i)
+    if(b>15&&b<335)space+=line(23,b,358,b,i?'#2d3b4b':'#62778f')+label(18,b+4,i,'end')
+  }
+  $('space').innerHTML=space+label(370,180,'XYZ'[u])+label(190,12,'XYZ'[v])+curves(paths,row=>[row[u]==null?null:190+row[u]*s,row[v]==null?null:175-row[v]*s])
+}
+function choose(m){
+  mode=m
+  for(const key of ['walk','run'])$(key).setAttribute('aria-pressed',key===mode)
+  const {before,after}=data[mode],run=mode==='run'
+  $('subtitle').textContent=run?'Left breast center of mass · Model 2.6 steps/s · Study 3.4 m/s':'Left anterior marker · 64 walking strides · 2.13 steps/s'
+  $('metrics').innerHTML=['3D distance','X · Lateral','Y · Vertical','Z · Forward and back'].map((name,i)=>{
+    const value=obj=>fmt(i?obj.rms[i-1]:obj.spatial)
+    return '<div><small>'+name+'</small><b>'+value(before)+' → <strong>'+value(after)+'</strong></b></div>'
+  }).join('')
+  if(run){
+    const span=path=>{
+      const z=path.map(row=>row[2])
+      return fmt(Math.max(...z)-Math.min(...z))
+    }
+    $('metrics').insertAdjacentHTML('beforeend','<div><small>Z range · Reference '+span(data.run.ref)+' mm</small><b>'+span(before.path)+' → <strong>'+span(after.path)+'</strong></b></div>')
+  }
+  $('note').innerHTML=run?
+    'One participant. The center of mass curve was estimated from <a href="https://pure.port.ac.uk/ws/portalfiles/portal/102323616/Modelling_Female_Breast_Motion_During_Running.pdf#page=5">Fig. 3a, Mills et al., 2025</a>. The legend obscures X after 85% of the stride. Only Y and Z are compared in that segment. The 3D error uses 86 points.':
+    'One participant at 6 km/h on a treadmill. Marker 28 is expressed in a torso frame estimated from markers 25–27. The average curve uses data from <a href="https://huggingface.co/datasets/liu-qilong/dyna-breast-lite">DynaBreastLite, Qilong Liu et al.</a> The original data and the derived walking curve are licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.'
+  draw()
+}
+$('phase').oninput=$('plane').onchange=draw
+$('run').onclick=()=>choose('run')
+$('walk').onclick=()=>choose('walk')
+$('play').onclick=()=>{
+  if(timer){clearInterval(timer);timer=null}
+  else timer=setInterval(()=>{$('phase').value=(+$('phase').value+1)%100;draw()},50)
+  $('play').textContent=timer?'Ⅱ Pause':'▶ Play'
+}
+choose(mode)
+</script></html>

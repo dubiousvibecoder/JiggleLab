@@ -1,0 +1,162 @@
+import * as T from 'three'
+import {finish} from './fabric.js'
+import {neckline,patchShape,cutSurface,tailor} from './patterns.js'
+import {Drape} from './drape.js'
+import {makeSkirt} from './skirt.js'
+import {SkinContact} from './contact.js'
+import {RemovalSurface} from './removal.js'
+
+const vertexShader=`
+attribute vec3 original;
+attribute float edge,tension;
+varying vec3 N,V,P;
+varying float border,load;
+void main(){
+  N=normalMatrix*normal;
+  vec4 pos=modelViewMatrix*vec4(position,1.);
+  V=-pos.xyz;P=original;border=edge;load=tension;
+  gl_Position=projectionMatrix*pos;
+}`
+const fragmentShader=`
+varying vec3 N,V,P;
+varying float border,load;
+uniform float heat;
+${finish}
+void main(){
+  vec3 normal=normalize(N)*(gl_FrontFacing?1.:-1.);
+  vec3 color=garmentColor(P,normal,normalize(V),normalize(vec3(-.53,.87,.53)),border);
+  color*=.79+.21*smoothstep(.04,.26,border);
+  if(!gl_FrontFacing)color*=.58;
+  if(heat>.5){
+    vec3 cool=mix(vec3(.13,.34,.68),vec3(.13,.88,.73),smoothstep(0.,.12,load));
+    color=mix(color,mix(cool,vec3(1.,.22,.11),smoothstep(.12,.45,load)),.78);
+  }
+  gl_FragColor=vec4(color,1.);
+}`
+const patchShader=`
+varying vec3 N,V,P;
+varying float border,load;
+uniform vec3 color;
+void main(){
+  vec3 n=normalize(N),v=normalize(V),key=normalize(vec3(-.52,.78,.48));
+  float light=.54+.47*max(dot(n,key),0.);
+  float shine=pow(max(0.,dot(n,normalize(key+v))),29.);
+  float trim=1.-smoothstep(.045,.105,abs(border-.12));
+  vec3 dye=mix(color,mix(color,vec3(.99,.83,.56),.85),.82*trim);
+  gl_FragColor=vec4(dye*light+.32*shine,1.);
+}`
+
+export function setTint(v,color){
+  const rgb=parseInt(color.slice(1),16)
+  v.set(rgb>>16,(rgb>>8)&255,rgb&255).multiplyScalar(1/255)
+}
+
+// Render the fabric from both sides. Skirt and bodice have independent
+// lattices anchored at the waist, where the waistband overlaps the seam.
+export function layers(root,uniforms){
+  const skirt=makeSkirt(root,uniforms.heat)
+  const patchColor=new T.Vector3()
+  const outer=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({side:T.DoubleSide,uniforms,vertexShader,fragmentShader}))
+  const patches=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({vertexShader,fragmentShader:patchShader,uniforms:{color:{value:patchColor}}}))
+  root.add(outer,patches)
+  const clearance=new RemovalSurface()
+  let active,patchKey,sticker,top,bottom,removal,previous=0
+  function reset(){
+    active=patchKey=top=bottom=sticker=removal=null
+    outer.visible=patches.visible=skirt.mesh.visible=false
+    outer.geometry.dispose();patches.geometry.dispose()
+  }
+  reset()
+  function decals(source,p){
+    patches.visible=!!p.pasties
+    if(!patches.visible)return
+    const key=p.pasties+p.patchSize
+    if(key!==patchKey){
+      patchKey=key
+      patches.geometry.dispose()
+      sticker=cutSurface(source,patchShape(p.pasties,p.patchSize,uniforms.apex.value))
+      patches.geometry=sticker.geo
+    }
+    setTint(patchColor,p.patchTint)
+    sticker.follow()
+    const {geo,base,normal}=sticker
+    const pos=geo.attributes.position.array,e=geo.attributes.edge.array
+    for(let i=0;i<pos.length;i+=3){
+      const gap=.065+.09*Math.min(1,e[i/3]*2)
+      for(let q=0;q<3;q++)pos[i+q]=base[i+q]+gap*normal[i+q]
+    }
+    geo.attributes.position.needsUpdate=true
+    geo.computeVertexNormals()
+    geo.boundingSphere=null
+  }
+  function update(source,item,p,swing,time,drive,pull,replay){
+    decals(source,p)
+    outer.visible=!!item
+    if(item!==active){
+      active=item
+      outer.geometry.dispose()
+      top=bottom=null
+      if(item){
+        const layer=cutSurface(source,neckline(item.id,uniforms.hem.value,uniforms.apex.value))
+        tailor(layer,item,uniforms.apex.value,uniforms.hem.value)
+        outer.geometry=layer.geo
+        top=new Drape(layer,item)
+        top.contact=new SkinContact(source,uniforms.apex.value)
+        if(item.skirt){
+          // Build a reproducible reference lattice even mid-swing or on replay.
+          skirt(item,uniforms.tint.value,[0,0])
+          const geo=skirt.mesh.geometry
+          geo.setAttribute('original',geo.attributes.position.clone())
+          bottom=new Drape({geo,base:geo.attributes.position.array.slice(),normal:geo.attributes.normal.array.slice()},item,true)
+          bottom.contact=top.contact
+        }
+      }
+    }
+    skirt(item,uniforms.tint.value,swing)
+    const elapsed=Math.min(.075,Math.max(0,time-previous))
+    previous=time
+    if(!top)return
+    removal=replay?.removal||pull?.removal
+    const detached=removal&&Math.abs(removal.amount)>=.1
+    top.contact.update(p,detached)
+    if(removal?.amount)clearance.update(top.contact.points)
+    top.layer.follow()
+    if(bottom){
+      bottom.layer.base.set(skirt.mesh.geometry.attributes.position.array)
+      bottom.layer.normal.set(skirt.mesh.geometry.attributes.normal.array)
+    }
+    const steps=Math.ceil(elapsed*90-1e-6)
+    for(const part of [top,bottom]){
+      if(!part)continue
+      // Once lifted, the moving outline drives the mesh. Preserve the
+      // previous fit for cancellation instead of simulating a second
+      // invisible garment still fastened to the torso.
+      if(replay){
+        part.sample()
+        part.restore(part===top?replay.upper:replay.lower,p)
+      }else if(!detached){
+        part.sample()
+        for(let step=0;step<steps;step++)part.step(elapsed/steps,p,drive,pull)
+      }
+      part.render(p,removal,clearance,item.skirt)
+    }
+  }
+  function pick(ray){
+    if(!top)return
+    const result=ray.intersectObjects(bottom?[outer,skirt.mesh]:[outer],false)[0]
+    if(!result)return
+    const drape=result.object===outer?top:bottom
+    const point=root.worldToLocal(result.point),n=result.normal.normalize()
+    const attr=result.object.geometry.attributes.position
+    const tmp=new T.Vector3()
+    let distance=Infinity,index
+    for(const i of [result.face.a,result.face.b,result.face.c]){
+      const d=tmp.fromBufferAttribute(attr,i).distanceToSquared(point)
+      if(d<distance){distance=d;index=i}
+    }
+    return {point,normal:n,drape,index,distance:result.distance}
+  }
+  return {update,reset,pick,
+    snapshot:(live=false)=>top?{upper:live?top.live():top.pack(),lower:live?bottom?.live():bottom?.pack(),
+      removal:!live&&removal?{amount:removal.amount,grab:removal.grab}:null}:null}
+}

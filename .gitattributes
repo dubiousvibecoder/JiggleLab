@@ -1,0 +1,4 @@
+* text=auto eol=lf
+JiggleLab.html linguist-generated=true -whitespace
+dist/index.html linguist-generated=true -whitespace
+Trajectories.html linguist-generated=true
