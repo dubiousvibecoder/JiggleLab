@@ -53,6 +53,7 @@ function tick(dt,contacts){
 function snapshot(){
  return {time,swing:swing.slice(),pose:pose.slice(),turn:controller.turn.current.clone(),contact:controller.snapshot(),
    bodies:state.bodies.map(b=>({x:Float32Array.from(b.x),force:b.force})),sample:samples.at(-1),
+   fit:p.fit,peeled:p.peeled,action:controller.pull?.action?{...controller.pull.action}:null,
    cloth:p.cloth,garment:p.garment,tint:p.tint,pasties:p.pasties,patchSize:p.patchSize,patchTint:p.patchTint,
    censor:p.censor,nippleDiameter:p.nippleDiameter,nippleHeight:p.nippleHeight,areolaDiameter:p.areolaDiameter,nippleTint:p.nippleTint,areolaTint:p.areolaTint,
    taut:p.taut,folds:p.folds,elastic:p.elastic,mode:p.mode,freq:p.freq,speed:p.speed,amplitude:p.amplitude}
@@ -144,7 +145,9 @@ function requestSurface(){
  }
 }
 function change(key){
- if(key==='garment')controller.clear()
+ if(['garment','pasties','patchSize','refit'].includes(key))controller.clear()
+ if(key==='garment'||key==='refit')p.fit=0
+ if(key==='pasties'||key==='refit')p.peeled=0
  if(['breastSize','sag','fullness','size','asym','height','depth','spacing','roundness','grid'].includes(key)){
    if(recording){notice('Stop recording before changing the mesh');return false}
    changed=performance.now()
@@ -152,7 +155,7 @@ function change(key){
  }
  return true
 }
-ui(p,change,values=>{exitReplay();Object.assign(p,values);rebuild()})
+ui(p,change,values=>{exitReplay();Object.assign(p,{fit:0,peeled:0},values);rebuild()})
 rebuild()
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>controller.choose(b.dataset.tool))
 $('camera').onchange=()=>{

@@ -2,6 +2,8 @@ import * as T from 'three'
 import {clamp} from './physics.js'
 import {ModelTurn} from './motion.js'
 import {TakeOff} from './removal.js'
+import {dragPart,hasClasp,hasStraps} from './fasteners.js'
+import {outfit} from './wardrobe.js'
 import {makeHand,captureGrip,gripContacts,joints} from './hand.js'
 const V=T.Vector3
 export function controls(studio,canvas,p,state,notice){
@@ -28,6 +30,32 @@ export function controls(studio,canvas,p,state,notice){
    meter.style.setProperty('--progress',progress*100+'%')
    meter.textContent=progress===1?'Release to take off':'Drag up or down · '+Math.floor(100*progress)+'%'
  }
+ function dragDetail(a,e){
+   const progress=dragPart(a.action,e.clientX-a.startX,e.clientY-a.startY,canvas.clientHeight)
+   if(a.action.kind==='peel'){
+     const delta=studio.planePoint(e,a.point).sub(a.point).clampLength(0,p.patchSize*1.7)
+     a.action.dx=delta.x
+     a.action.dy=delta.y
+   }
+   const hint={clasp:'Slide sideways',strap:'Drag down or out',peel:'Peel away'}[a.action.kind]
+   meter.hidden=false
+   meter.style.setProperty('--progress',progress*100+'%')
+   meter.textContent=progress===1?'Release to finish':hint+' · '+Math.floor(progress*100)+'%'
+ }
+ function finishDetail({kind,bit}){
+   if(kind==='peel'){
+     p.peeled|=bit
+     if(p.peeled===3){
+       const select=document.getElementById('pasties')
+       select.value=''
+       select.dispatchEvent(new Event('input',{bubbles:true}))
+     }
+     notice('Pastie removed')
+   }else{
+     p.fit|=bit
+     notice(kind==='strap'?'Strap slipped off':'Clasp opened')
+   }
+ }
  const axis=new V(0,0,1)
  const touches=new Map(),lock=document.getElementById('lock')
  let gesture=false
@@ -51,11 +79,16 @@ export function controls(studio,canvas,p,state,notice){
    canvas.style.cursor=tool==='orbit'?'grab':tool==='move'?'move':'crosshair'
    document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('selected',b.dataset.tool===tool))
    if(isCloth(tool)){
-     if(!p.cloth){
+     if(!p.cloth&&!(tool==='remove'&&p.pasties)){
        if(!document.body.classList.contains('compact'))document.getElementById('wardrobe').click()
        else if(document.body.dataset.panel!=='clothes')document.querySelector('#dock [data-panel=clothes]').click()
-       notice('Choose a garment first')
-     }else if(tool==='remove')notice('Drag clothing up or down until the bar fills, then release')
+       notice(tool==='remove'?'Choose clothing or pasties first':'Choose a garment first')
+     }else if(tool==='remove'){
+       const id=outfit(p)?.id,hints=['Drag fabric up or down']
+       if(hasClasp(id))hints.unshift('Slide gold clasp sideways')
+       if(hasStraps(id))hints.push('Drag straps down')
+       notice(p.cloth?hints.join(' · '):'Drag either pastie to peel it off')
+     }
      else notice(tool==='slide'?'Drag to shift fabric · Release to let it slip':'Drag outward · Adjust lift in Clothing · Use Slide (7) to shift fabric')
      return
    }
@@ -81,7 +114,8 @@ export function controls(studio,canvas,p,state,notice){
      touches.set(e.pointerId,[e.clientX,e.clientY])
      if(touches.size>1||gesture){
        gesture=true
-       if(removal&&!removal.released){removal.release(true);meter.hidden=true}
+       if(removal&&!removal.released)removal.release(true)
+       meter.hidden=true;pull=null;showHand(null)
        for(const id of touches.keys())pointers.delete(id)
        hover=null
        return
@@ -91,13 +125,27 @@ export function controls(studio,canvas,p,state,notice){
    const mode=cameraOnly?'camera':tool
    const entry={mode,x:e.clientX,y:e.clientY,shift:e.shiftKey,depth:0}
    if(isCloth(mode)){
-     if(removal)return
-     const hit=studio.hit(e,true)
-     if(!hit){notice('Start on the fabric');return}
+     if(removal||Array.from(pointers.values()).some(a=>a.action))return
+     const details=mode==='remove'?p:null
+     let hit=studio.hit(e,true,details)
+     if(!hit&&details&&e.pointerType==='touch'){
+       for(const [x,y] of [[-9,0],[9,0],[0,-9],[0,9]]){
+         const near=studio.hit({clientX:e.clientX+x,clientY:e.clientY+y},true,p)
+         if(near?.action){hit=near;break}
+       }
+     }
+     if(!hit){notice(details?'Start on fabric or an exposed pastie':'Start on the fabric');return}
      if(state.paused){notice('Resume the simulation to grab fabric');return}
      latched.length=0
      let grip
-     if(mode==='remove'){
+     if(hit.action){
+       entry.startX=e.clientX;entry.startY=e.clientY
+       entry.action=hit.action
+       document.getElementById('tip').hidden=true
+       grip={action:hit.action}
+       entry.point=hit.point
+       dragDetail(entry,e)
+     }else if(mode==='remove'){
        removal=new TakeOff(hit.point,e.clientY,canvas.clientHeight)
        document.getElementById('tip').hidden=true
        dragOff(e.clientY)
@@ -148,7 +196,10 @@ export function controls(studio,canvas,p,state,notice){
    if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY])
    const a=pointers.get(e.pointerId)
    if(!a){
-     if(e.pointerType!=='touch'&&!state.replay&&!['move','orbit'].includes(tool))hover=studio.hit(e,isCloth(tool))
+     if(e.pointerType!=='touch'&&!state.replay&&!['move','orbit'].includes(tool)){
+       hover=studio.hit(e,isCloth(tool),tool==='remove'?p:null)
+       if(tool==='remove')canvas.style.cursor=hover?.action?'grab':'crosshair'
+     }
      return
    }
    const dx=e.clientX-a.x,dy=e.clientY-a.y;a.x=e.clientX;a.y=e.clientY
@@ -161,7 +212,8 @@ export function controls(studio,canvas,p,state,notice){
      }else{
        pose[0]=clamp(pose[0]+dx*.09,-24,24);pose[1]=clamp(pose[1]-dy*.09,-20,20)
      }
-   }else if(a.mode==='remove')dragOff(e.clientY)
+   }else if(a.action)dragDetail(a,e)
+   else if(a.mode==='remove')dragOff(e.clientY)
    else a.at=studio.planePoint(e,a.point)
  }
  function up(e){
@@ -169,7 +221,13 @@ export function controls(studio,canvas,p,state,notice){
    if(!touches.size)gesture=false
    const a=pointers.get(e.pointerId)
    const pinned=lock.classList.contains('selected')
-   if(a?.mode==='remove'){
+   if(a?.action){
+     if(e.type==='pointerup'){
+       dragDetail(a,e)
+       if(a.action.progress===1)finishDetail(a.action)
+     }
+     meter.hidden=true;pull=null;showHand(null)
+   }else if(a?.mode==='remove'){
      if(e.type==='pointerup')dragOff(e.clientY)
      removal.release(e.type!=='pointerup')
      meter.hidden=true
@@ -214,8 +272,8 @@ export function controls(studio,canvas,p,state,notice){
          const garment=document.getElementById('garment')
          garment.value=''
          garment.dispatchEvent(new Event('input',{bubbles:true}))
-         choose('orbit')
-         notice('Garment removed · Choose another in Clothing')
+         choose(p.pasties?'remove':'orbit')
+         notice(p.pasties?'Garment removed · Drag each pastie to peel it off':'Garment removed · Choose another in Clothing')
        }
        return list
      }
@@ -230,7 +288,7 @@ export function controls(studio,canvas,p,state,notice){
      const a=target,side=Math.sign(a.point.x)||1
      a.closure=Math.min(1,a.closure+8*dt)
      pull=a.grip
-     if(!pull.removal){
+     if(!pull.removal&&!pull.action){
        const delta=a.at.clone().sub(a.point).clampLength(0,9)
        if(pull.sliding)delta.projectOnPlane(a.normal)
        else delta.addScaledVector(a.normal,clamp(p.pull+a.depth,0,11)+.3*delta.length())
@@ -242,7 +300,7 @@ export function controls(studio,canvas,p,state,notice){
        rotation:rotation.toArray(),opacity:p.handOpacity/100}
      const fingers=joints(frame)
      const pinch=fingers[0][3].lerp(fingers[4][3],.5).applyQuaternion(rotation)
-     const skin=pull.drape.layer.geo.attributes.position
+     const skin=(a.patch?a.drape.geo:a.drape.layer.geo).attributes.position
      frame.point=new V().fromBufferAttribute(skin,a.index).sub(pinch).toArray()
      showHand(frame)
      return list

@@ -97,6 +97,7 @@ export function ui(p,change,apply){
    $('tint').value=p.tint
    $('palette').hidden=!p.cloth
    $('pasties').value=p.pasties
+   refit.hidden=!p.cloth&&!p.pasties
    $('censor').checked=p.censor
    for(const key of ['nippleTint','areolaTint'])$(key).value=p[key]
    for(const key of ['nippleDiameter','nippleHeight','areolaDiameter','nippleTint','areolaTint'])$(key).closest('label').hidden=p.censor
@@ -107,6 +108,11 @@ export function ui(p,change,apply){
    for(const k of ['support','compression','taut','folds','slipRate','pull'])$(k).closest('label').hidden=!p.cloth
    $('mode').value=p.mode
  }
+ const refit=document.createElement('button')
+ refit.id='refit';refit.className='box'
+ refit.textContent='Refasten & reapply'
+ $('pasties').closest('.patchRow').after(refit)
+ refit.onclick=()=>{change('refit');sync();notice('Selected items restored')}
  sync()
  settings.oninput=e=>{
    const key=e.target.id
@@ -145,7 +151,7 @@ export function ui(p,change,apply){
    <p><strong>Hand (5)</strong> · Hold to squeeze. Scroll to curl the fingers or hold Shift while scrolling to adjust depth. Reduce hand opacity in Contact to see the surface.</p>
    <p><strong>Pull fabric (6)</strong> · Choose a garment, then hold and drag to lift it. Scroll while holding or adjust Pull distance in Clothing.</p>
    <p><strong>Slide fabric (7)</strong> · Drag along the body. After release, the fabric stays shifted and can slip under gravity or motion. Use Slip rate in Clothing and Friction in Contact. Set Slip rate to zero to keep the fit. For Pull, Slide or Hand, release with Shift to pin the grip. Press Esc to let go.</p>
-   <p><strong>Take off clothing (8)</strong> · Select the shirt with a down arrow. Grab any part of the garment and drag up or down until the bar fills. Release to remove it. Release early or press Esc to cancel. Pasties stay in place. Select a garment in Clothing to dress the model again.</p>
+   <p><strong>Take off (8)</strong> · Drag a gold clasp sideways, a shoulder strap down or outward, or an exposed pastie in any direction. Grab other fabric and drag vertically to remove the whole outfit. Release at 100% to finish, or earlier to cancel. Use Clothing → Refasten &amp; reapply to restore the selected items.</p>
    <p><strong>Clothing</strong> · Adjust tension, folds, support and compression. Wear pasties alone or under clothes. Choose their color and size, then save a preset.</p>
    <p><strong>Anatomy</strong> · Censorship is on at startup. It hides nipples and areolas, including during replay. Turn it off to adjust diameters, height and colors. Loading a preset preserves your current censorship setting.</p>
    <p><strong>Shape</strong> · Sag changes the slope and Lower fullness rounds out the underside. Both preserve size and mass. Use Rest and the Side view to compare changes.</p>

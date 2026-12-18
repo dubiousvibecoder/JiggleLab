@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {hasClasp,seam,target,clasp,sideBit,covered,peel} from './fasteners.js'
 import {finish} from './fabric.js'
 import {neckline,patchShape,cutSurface,tailor} from './patterns.js'
 import {Drape} from './drape.js'
@@ -58,23 +59,37 @@ export function layers(root,uniforms){
   const patchColor=new T.Vector3()
   const outer=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({side:T.DoubleSide,uniforms,vertexShader,fragmentShader}))
   const patches=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({vertexShader,fragmentShader:patchShader,uniforms:{color:{value:patchColor}}}))
+  patches.material.side=T.DoubleSide
+  const buckles=[-1,1].map(side=>{
+    const group=new T.Group()
+    const metal=new T.MeshStandardMaterial({color:0xffda95,roughness:.32,metalness:.36})
+    for(const [x,y,w,h] of [[0,.62,1,.18],[0,-.62,1,.18],[side*.43,0,.18,1.25],[-side*.42,0,.22,1.25],[side*.67,0,.55,.3]]){
+      const bar=new T.Mesh(new T.BoxGeometry(w,h,.22),metal)
+      bar.position.set(x,y,0)
+      group.add(bar)
+    }
+    outer.add(group)
+    return group
+  })
   root.add(outer,patches)
   const clearance=new RemovalSurface()
   let active,patchKey,sticker,top,bottom,removal,previous=0
   function reset(){
     active=patchKey=top=bottom=sticker=removal=null
     outer.visible=patches.visible=skirt.mesh.visible=false
+    for(const b of buckles)b.visible=false
     outer.geometry.dispose();patches.geometry.dispose()
   }
   reset()
-  function decals(source,p){
+  function decals(source,p,action){
     patches.visible=!!p.pasties
     if(!patches.visible)return
-    const key=p.pasties+p.patchSize
+    const key=p.pasties+p.patchSize+':'+(p.peeled||0)
     if(key!==patchKey){
       patchKey=key
       patches.geometry.dispose()
-      sticker=cutSurface(source,patchShape(p.pasties,p.patchSize,uniforms.apex.value))
+      const field=patchShape(p.pasties,p.patchSize,uniforms.apex.value)
+      sticker=cutSurface(source,(x,y,z)=>covered(p,x)?field(x,y,z):-2)
       patches.geometry=sticker.geo
     }
     setTint(patchColor,p.patchTint)
@@ -85,12 +100,15 @@ export function layers(root,uniforms){
       const gap=.065+.09*Math.min(1,e[i/3]*2)
       for(let q=0;q<3;q++)pos[i+q]=base[i+q]+gap*normal[i+q]
     }
+    if(action?.kind==='peel')peel(geo,action,uniforms.apex.value,p.patchSize)
     geo.attributes.position.needsUpdate=true
     geo.computeVertexNormals()
     geo.boundingSphere=null
   }
   function update(source,item,p,swing,time,drive,pull,replay){
-    decals(source,p)
+    const action=p.action||pull?.action
+    decals(source,p,action)
+    for(const b of buckles)b.visible=false
     outer.visible=!!item
     if(item!==active){
       active=item
@@ -101,6 +119,7 @@ export function layers(root,uniforms){
         tailor(layer,item,uniforms.apex.value,uniforms.hem.value)
         outer.geometry=layer.geo
         top=new Drape(layer,item)
+        if(hasClasp(item.id))top.join=seam(layer.geo,uniforms.hem.value,item.id)
         top.contact=new SkinContact(source,uniforms.apex.value)
         if(item.skirt){
           // Build a reproducible reference lattice even mid-swing or on replay.
@@ -138,14 +157,25 @@ export function layers(root,uniforms){
         part.sample()
         for(let step=0;step<steps;step++)part.step(elapsed/steps,p,drive,pull)
       }
-      part.render(p,removal,clearance,item.skirt)
+      part.render(p,removal,clearance,item.skirt,action?.kind==='peel'?null:action,time)
+    }
+    if(top.join){
+      const attr=outer.geometry.attributes.position
+      buckles.forEach((b,k)=>{
+        b.visible=true
+        b.position.fromBufferAttribute(attr,top.join.anchors[k])
+        b.position.x+=(k?1:-1)*.47
+        b.position.z+=.31
+      })
     }
   }
-  function pick(ray){
-    if(!top)return
-    const result=ray.intersectObjects(bottom?[outer,skirt.mesh]:[outer],false)[0]
+  function pick(ray,details){
+    const objects=top?(bottom?[outer,skirt.mesh]:[outer]):[]
+    if(details&&patches.visible)objects.push(patches)
+    const result=ray.intersectObjects(objects,false)[0]
     if(!result)return
-    const drape=result.object===outer?top:bottom
+    const patch=result.object===patches
+    const drape=patch?sticker:result.object===outer?top:bottom
     const point=root.worldToLocal(result.point),n=result.normal.normalize()
     const attr=result.object.geometry.attributes.position
     const tmp=new T.Vector3()
@@ -154,7 +184,24 @@ export function layers(root,uniforms){
       const d=tmp.fromBufferAttribute(attr,i).distanceToSquared(point)
       if(d<distance){distance=d;index=i}
     }
-    return {point,normal:n,drape,index,distance:result.distance}
+    let action
+    if(details&&(patch||drape===top)){
+      const r=result.object.geometry.attributes.original
+      const x=r.getX(index),y=r.getY(index),z=r.getZ(index)
+      const kind=patch?'peel':target(active.id,details.fit,x,y,z,uniforms.hem.value)
+      if(kind){
+        const bit=kind==='clasp'?clasp:sideBit(x)
+        action={kind,bit,progress:0}
+        if(patch){
+          const center=uniforms.apex.value[bit-1]
+          const edge=new T.Vector2(x-center.x,y-center.y)
+          if(edge.length()<.45)edge.set(0,1)
+          edge.normalize()
+          action.ux=edge.x;action.uy=edge.y
+        }
+      }
+    }
+    return {point,normal:n,drape,index,distance:result.distance,action,patch}
   }
   return {update,reset,pick,
     snapshot:(live=false)=>top?{upper:live?top.live():top.pack(),lower:live?bottom?.live():bottom?.pack(),

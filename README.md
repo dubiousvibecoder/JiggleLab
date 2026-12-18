@@ -62,11 +62,13 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 Choose a garment and adjust its color, support, compression, tension and folds. Seven adhesive patterns can be worn separately or under clothing.
 
+With **Take off (8)**, slide a gold clasp sideways or pull a single strap down from the shoulder. Support changes on the affected side. Drag an exposed pastie to peel it off independently. See the [gesture guide](GUIDE.md#using-the-hand-to-take-things-off) for compatible garments and how to restore the fit.
+
 | Tool | Gesture | On release |
 | --- | --- | --- |
 | **6 · Pull** | Lift a small patch away from the body. Scroll to change depth. | The cloth settles back. |
 | **7 · Slide** | Shift a wider patch along the skin. | Friction holds the new fit until gravity or movement makes it slip. |
-| **8 · Take off** | Drag up or down until the progress bar fills. | The garment clears the torso. Release early to cancel. |
+| **8 · Take off** | Grab a clasp, shoulder strap or patch. Drag other fabric vertically for the whole outfit. | Release at a full bar to finish or release early to cancel. |
 
 On touchscreens, select the matching toolbar icon and drag with one finger. Use two fingers to orbit or zoom. The [full guide](GUIDE.md) covers pinning, shortcuts, touch controls and hosting.
 

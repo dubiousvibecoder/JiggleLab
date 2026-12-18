@@ -1,4 +1,5 @@
 import {outfit,garmentWeights} from './wardrobe.js'
+import {restraint} from './fasteners.js'
 
 export const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 
@@ -168,7 +169,7 @@ export class Tissue {
     // Attachment area grows with size too. Bound explicit stiffness at very low masses.
     const area=form.r*form.h/56.25
     const stiff=(.48+p.elastic/80+p.gland/350)*clamp((.5*area/mass)**.8,.32,2.6)
-    const item=outfit(p),support=item?p.support/100*supportScale:0
+    const item=outfit(p),support=item?p.support/100*supportScale*restraint(p,this.form.side):0
     if(item!==this.worn){
       this.worn=item
       this.coverage=item&&item.id!==1?garmentWeights(this,item):null

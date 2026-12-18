@@ -1,3 +1,5 @@
+import {covered} from './fasteners.js'
+
 // Tangent planes sampled from the live torso, in torso-local centimetres.
 // A query straddles 8 bins. A sliding contact can cross from one side of
 // a fold to the other, so never restrict the search to its starting triangle.
@@ -23,16 +25,19 @@ export class SkinContact {
     const {head,next,points,radius2,inner}=this
     const {position,normal}=this.source.attributes
     const v=position.array,n=this.n=normal.array
-    const height=p.censor||p.pasties?0:p.nippleHeight*.1
+    const height=p.censor?0:p.nippleHeight*.1
+    const rest=this.source.attributes.original.array
     const width4=(p.nippleDiameter*.05)**4
     const patch=p.pasties?(p.patchSize*.6)**2:0
+    const left=covered(p,-1),right=covered(p,1)
     head.fill(-1)
     inner.fill(Infinity)
     for(let i=0;i<v.length;i+=3){
       // Match the shader displacement, including changes made during a grab.
       const r=radius2[i]
-      let h=patch&&r<patch ? .14 : 0
-      if(height&&r<6.25)h=height*(.24*Math.exp(-r/1.45)+.76*Math.exp(-r*r/width4))
+      const shield=rest[i]>0?right:left
+      let h=shield&&r<patch ? .14 : 0
+      if(!shield&&height&&r<6.25)h=height*(.24*Math.exp(-r/1.45)+.76*Math.exp(-r*r/width4))
       const x=points[i]=v[i]+n[i]*h,y=points[i+1]=v[i+1]+n[i+1]*h,z=points[i+2]=v[i+2]+n[i+2]*h
       if(outlineOnly)continue
       const column=bin(x)+width*bin(y)

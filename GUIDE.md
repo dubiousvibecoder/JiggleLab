@@ -8,7 +8,9 @@ Download [JiggleLab.html](./JiggleLab.html) and open it in a browser with WebGL 
 
 ## Hosting and touch controls
 
-Upload [dist/index.html](./dist/index.html) to the root of a static site. It contains the entire app. A custom Content Security Policy needs to allow the embedded scripts, styles and fonts and a worker created from a Blob. To reopen the app offline, use a local copy or a cached page.
+Serve the entire [dist](./dist/) directory over HTTPS or localhost. A custom Content Security Policy needs to allow embedded scripts, styles and fonts, the same-origin service worker and a worker created from a Blob.
+
+To install [JiggleLab](https://jigglelab.pages.dev/), tap **Install** in the header. In Safari on iPhone or iPad, choose **Share → Add to Home Screen → Add**. Launch once online and wait for **Ready offline**. After an update finishes caching, reopen the app to use the new build.
 
 - In portrait mode the panels open below the model. In landscape they open to the right. Tap the current tab again to return to a full view.
 - Drag with one finger to use the active tool. Orbit with two fingers and pinch to zoom. Tap the frame icon to reset the view.
@@ -23,15 +25,30 @@ Choose a sports bra, cupped bra, lace bralette, leather or crossed harness, sati
 
 **Slide fabric (7)** moves a wider patch along the body. Drag up, down or sideways to reposition a cup or hem. When you release the grip, the fabric retains its new position. Gravity and torso acceleration can then move it along the skin. Higher Friction in Contact resists slipping. Adjust Slip rate under Clothing to change how quickly it moves, or set it to 0% to stop the drift. To keep the hand attached, release with Shift or use the pin. Press Esc or tap × to release it. Restart to restore the initial fit.
 
-**Take off clothing (8)** uses the shirt icon with a down arrow. With playback running, grab the garment and drag up or down until the bar fills. Release to finish removing the garment, including the skirt of a dress. Release earlier or press Esc to cancel. Pasties stay attached. Choose a garment in Clothing to dress the model again.
+### Using the hand to take things off
+
+Start playback and choose **Take off (8)**, the shirt with a down arrow. The hand pinches the part under the pointer or fingertip. The progress bar shows the gesture for that part. Release when the bar fills. Release early or press **Esc** to cancel the current gesture without undoing previous ones.
+
+| Grab | Gesture | Result |
+| --- | --- | --- |
+| Gold clasp in the middle of the front band | Drag sideways | The two halves separate and support decreases on both sides. |
+| Upper part of one narrow strap near the shoulder | Drag down or out | The strap slips onto the upper arm. Support decreases on that side only. Repeat on the other shoulder if desired. |
+| Other fabric, such as the side of a cup or a dress hem | Drag up or down | The whole outfit comes off, including any skirt. You can skip the clasp and straps. |
+| Exposed pastie | Drag in any direction | The patch curls up from the grip and detaches. The other patch stays in place. |
+
+**Cupped bra**, **Lace bralette**, **Leather harness** and **Crossed harness** have a front clasp and two independent straps. **Latex bustier** and **Lace-up corset** have a front clasp only. The sports bra, both dresses and the latex bodysuit come off as one piece.
+
+Use **Clothing → Refasten & reapply** to close the clasp, return the straps to the shoulders and restore a missing patch from the selected pair. Once an entire garment or both patches are gone, select the garment or pattern again in Clothing.
+
+### Fabric and contact
 
 Each garment has its own mesh with stretch and bending constraints. The solver checks nearby points on the moving body during each step and checks the fine cloth mesh again after interpolating the deformation. It limits node travel on sudden drags. The contact shell accounts for surface relief and pasties. The stress map shows relative stretch. Fabric tension adjusts the fit, while Folds adjusts slack and fine wrinkles.
 
 The bodice and skirt of a dress meet at the waist. The hem swings with inertia. Large folds follow the mesh. Fine procedural wrinkles flatten under tension. The contact calculation samples the skin locally and does not solve cloth self-collisions. Tight folds, abrupt changes in shape or extreme dragging may still produce artifacts. Support and compression act separately on the tissue model according to each garment's coverage.
 
-After a slide the solver stores the local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams. During removal the simulation reduces support and gathers the garment around a moving outline of the torso. This approximates unfastening and clearing the shoulders or hips. Individual clasps and separate arm movements are not simulated.
+After a slide the solver stores local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams. Opening the clasp separates the front of the render mesh. Strap motion follows a prescribed path around the shoulder. These gestures adjust support in the tissue solver. The underlying cloth lattice stays connected, and the arms do not articulate. Whole-garment removal gathers the cloth around a moving outline of the torso.
 
-Choose crosses, hearts, stars, flowers, circles, diamonds or butterflies under Clothing. Adjust their size and color. Pasties adhere to the skin and can be worn alone or under clothing. The two fabric tools leave them in place.
+Choose crosses, hearts, stars, flowers, circles, diamonds or butterflies under Clothing. Adjust their size and color. Pull and Slide leave both patches attached. If fabric covers a patch, move the fabric aside or remove it first. Use **Take off (8)** to peel each exposed patch separately.
 
 ## Anatomy and censorship
 
@@ -50,7 +67,7 @@ Turn censorship off under Anatomy to adjust nipple diameter (5–18 mm), height 
 | 5 · Squeeze with hand | Click and drag. Scroll to curl the fingers or Shift-scroll to change depth. Release with Shift to pin. Esc releases the grip. |
 | 6 · Pull fabric | Hold and drag a garment away from the body. Scroll to change lift. |
 | 7 · Slide fabric | Drag a garment along the body. Use the horizontal arrow icon on touchscreens. |
-| 8 · Take off clothing | Drag the garment up or down. Release when the bar fills to remove it. |
+| 8 · Take off | Slide the clasp sideways, pull one strap down, peel an exposed pastie or drag other fabric vertically. Release when the bar fills. |
 | Space, period, R | Pause or resume, step forward, restart with current settings. |
 
 For a side profile, choose Rest and Side. Breast size changes overall geometry. Geometry also provides individual controls for radius, projection, vertical scale, spacing, vertical position and asymmetry. Motion continues while the surface updates. Sag lowers the front relative to the fixed base. Lower fullness rounds out the underside. Their defaults are 25% and 65%. Both preserve calculated mass and are saved in presets. Gravity and garment support also influence the shape. The scales are illustrative.
@@ -81,4 +98,4 @@ The hand has a palm and five fingers with three segments each. Squeezing gathers
 
 ## Development
 
-Install Node.js and run `npm ci`, `npm test`, then `npm run build`. The build bundles the files in `src` and overwrites JiggleLab.html and dist/index.html. Initial dependency installation requires access to npm.
+Install Node.js and run `npm ci`, `npm test`, then `npm run build`. The build regenerates `JiggleLab.html` and the web app in `dist/`, including its versioned service worker. Initial dependency installation requires access to npm.

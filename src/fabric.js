@@ -28,7 +28,7 @@ vec3 garmentColor(vec3 p,vec3 n,vec3 eye,vec3 key,float edge){
     if(cloth==2.){
       gloss=.2;
       seam=max(seam,lineAt(u+.24*dy,.045)*facing*step(hem+2.5,y)*step(dy,2.2)*.64);
-      metal=lineAt(length(vec2(x,dy+3.6))-.64,.19)*facing;
+      // The front clasp is a separate pair of meshes.
     }else{
       vec2 q=mod(vec2(x+.32*y,y)+1.3,2.6)-1.3;
       float flower=length(q)-.74-.27*cos(5.*atan(q.y,q.x+.0001));

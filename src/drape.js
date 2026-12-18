@@ -1,5 +1,6 @@
 import {clamp} from './physics.js'
 import {clothNormals} from './clothNormals.js'
+import {loosen} from './fasteners.js'
 
 // Coarsen the material surface for constraints. Edges come from triangles,
 // so two nearby but disconnected straps cannot transmit tension to each other.
@@ -235,7 +236,7 @@ export class Drape {
       }
     }
   }
-  render(p,removal,surface,dress){
+  render(p,removal,surface,dress,action,time){
     const {base,normal:n,geo}=this.layer
     const {indices,weights,starts,offset,stress}=this
     const pos=geo.attributes.position.array
@@ -257,6 +258,7 @@ export class Drape {
       pos[i+2]=base[i+2]+w+n[i+2]*gap
       tension[k]=s
     }
+    if(this.join)loosen(geo,this.join,p,action,time)
     if(removal?.amount)surface.move(pos,removal,dress)
     // Once the garment wraps the outer clearance surface, its original
     // skin contacts are obsolete and can pull it into the wrong fold.

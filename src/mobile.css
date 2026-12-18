@@ -22,7 +22,8 @@
 .patchRow{display:flex;align-items:center;gap:10px;margin-top:16px}
 .patchRow .mode{flex:1;min-width:0}
 .patchRow select{min-width:0}
-.patchRow+.setting{margin-top:13px}
+#refit+.setting{margin-top:13px}
+#refit{width:100%;margin-top:12px;color:var(--mint)}
 #patchTint,.tintRow input{width:40px;height:38px;padding:3px;border:1px solid #ffffff29;border-radius:9px;background:#202832}
 #patchTint::-webkit-color-swatch,.tintRow input::-webkit-color-swatch{border:none;border-radius:4px}
 #patchTint::-webkit-color-swatch-wrapper,.tintRow input::-webkit-color-swatch-wrapper{padding:0}

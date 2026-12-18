@@ -3,15 +3,17 @@ import {createSculpture} from './sculpt.js'
 import {clamp} from './physics.js'
 import {layers,setTint} from './layers.js'
 import {outfit} from './wardrobe.js'
+import {covered} from './fasteners.js'
 const V=T.Vector3
 const material=new T.ShaderMaterial({
- uniforms:{anatomy:{value:new V()},nippleTint:{value:new V()},areolaTint:{value:new V()},
+ uniforms:{covered:{value:new T.Vector2()},anatomy:{value:new V()},nippleTint:{value:new V()},areolaTint:{value:new V()},
    tint:{value:new V()},heat:{value:0},cloth:{value:0},stiffness:{value:1},hem:{value:-3.6},apex:{value:[new V(),new V()]}},
  vertexShader:`
  attribute vec3 original;
  attribute float strain;
  uniform vec3 apex[2];
  uniform vec3 anatomy;
+ uniform vec2 covered;
  varying vec3 localP,N,V;
  varying float stress;
  void main(){
@@ -19,7 +21,7 @@ const material=new T.ShaderMaterial({
    vec3 delta=original-(original.x>0.?apex[1]:apex[0]);
    float r2=dot(delta,delta);
    vec3 vertex=position;
-   if(anatomy.x>0. && r2<6.25){
+   if(anatomy.x>0. && r2<6.25 && (original.x>0.?covered.y:covered.x)<.5){
      // Two smooth relief scales, in cm. The detail follows the moving normal.
      float width=pow(anatomy.x,4.);
      float dome=.24*anatomy.y*exp(-r2/1.45);
@@ -169,7 +171,8 @@ export function studio(canvas,axes){
    if(item)setTint(u.tint.value,p.tint)
    if(p.censor)u.anatomy.value.set(0,0,0)
    else{
-     u.anatomy.value.set(p.nippleDiameter/20,p.pasties?0:p.nippleHeight/10,p.areolaDiameter/20)
+     u.covered.value.set(+covered(p,-1),+covered(p,1))
+     u.anatomy.value.set(p.nippleDiameter/20,p.nippleHeight/10,p.areolaDiameter/20)
      setTint(u.nippleTint.value,p.nippleTint)
      setTint(u.areolaTint.value,p.areolaTint)
    }
@@ -200,11 +203,11 @@ export function studio(canvas,axes){
    ray.setFromCamera({x:(e.clientX-bounds.left)/bounds.width*2-1,y:1-(e.clientY-bounds.top)/bounds.height*2},camera)
    return ray
  }
- function hit(e,fabric=false){
+ function hit(e,fabric=false,details){
    const r=pick(e)
    const result=r.intersectObject(mesh)[0]
    if(fabric){
-     const cloth=clothing.pick(r)
+     const cloth=clothing.pick(r,details)
      if(cloth&&(!result||cloth.distance<=result.distance+.05))return cloth
      return
    }

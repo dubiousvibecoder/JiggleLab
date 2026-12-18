@@ -185,3 +185,41 @@ test('all ten garments clear the body, including both dress panels',()=>{
     assert.ok(root.children.every(mesh=>!mesh.visible))
   }
 })
+
+test('the front clasp and both shoulder straps can be picked and released independently',()=>{
+  const clothing=layers(new Group(),{tint:{value:new Vector3()},heat:{value:0},hem:{value:-3.6},apex:{value:apex}})
+  const p={...initial,fit:0}
+  const pick=(x,y)=>clothing.pick(new Raycaster(new Vector3(x,y,60),new Vector3(0,0,-1)),p)
+  for(const item of [outfits.bra,outfits.lace,outfits.leather,outfits.cross,outfits.corset,outfits.bustier]){
+    const update=fit=>{p.fit=fit;clothing.update(model.geo,item,p,[0,0],0,[0,0,0])}
+    update(0)
+    assert.equal(pick(0,-2.2)?.action?.kind,'clasp',item.name)
+    if(item.id<=5){
+      assert.equal(pick(-10.4,17)?.action?.bit,1,item.name)
+      assert.equal(pick(10.4,17)?.action?.bit,2,item.name)
+      update(1)
+      assert.notEqual(pick(-10.4,17)?.action?.kind,'strap')
+      assert.equal(pick(10.4,17)?.action?.kind,'strap')
+    }
+    update(4)
+    assert.notEqual(pick(0,-2.2)?.action?.kind,'clasp')
+    update(0)
+    assert.equal(pick(0,-2.2)?.action?.kind,'clasp')
+  }
+})
+
+test('each pastie can be peeled independently without a garment',()=>{
+  const clothing=layers(new Group(),{tint:{value:new Vector3()},heat:{value:0},hem:{value:-3.6},apex:{value:apex}})
+  for(const pasties of Object.keys(decals)){
+    const p={...initial,pasties,peeled:0}
+    const update=()=>clothing.update(model.geo,null,p,[0,0],0,[0,0,0])
+    const pick=i=>clothing.pick(new Raycaster(new Vector3(apex[i].x,apex[i].y,60),new Vector3(0,0,-1)),p)
+    update()
+    assert.equal(pick(0)?.action?.kind,'peel',pasties)
+    assert.equal(pick(1)?.action?.bit,2,pasties)
+    p.peeled=2
+    update()
+    assert.equal(pick(1),undefined)
+    assert.equal(pick(0)?.action?.bit,1)
+  }
+})
