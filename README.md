@@ -13,7 +13,15 @@
 
 **JiggleLab** is a browser-based simulator for breast motion and garment physics. Change the stride, adjust tissue stiffness, then watch how the same motion travels through the body and the fabric. Every control updates the simulation as it runs.
 
-Open the demo in a **WebGL 2** browser on desktop or mobile. For offline use, download `JiggleLab.html` and open it directly. No account or installation required.
+Open the demo in a **WebGL 2** browser on desktop or mobile. No account is required.
+
+### Install and use offline
+
+1. Open [JiggleLab](https://jigglelab.pages.dev/) and tap **Install** in the top bar. On narrow screens, look for the download arrow.
+2. On Android, confirm the browser prompt or use **Add to Home screen** in Chrome. On iPhone or iPad, open Safari and choose **Share → Add to Home Screen → Add**.
+3. Launch the installed app once while online. Wait for **Ready offline** before disconnecting. Clearing site data removes the offline copy.
+
+For a portable desktop version, download [JiggleLab.html](JiggleLab.html) and open it directly.
 
 <table>
 <tr>
@@ -103,7 +111,7 @@ npm test
 npm run build
 ```
 
-The build writes identical copies to [JiggleLab.html](JiggleLab.html) for local use and [dist/index.html](dist/index.html) for static hosting. Run `node tools/measure.mjs` to reproduce the motion ranges.
+The build writes a self-contained [JiggleLab.html](JiggleLab.html) for local use. Serve the entire [dist](dist/) directory over HTTPS or localhost for installation and offline caching. The service worker saves a versioned copy of the simulator, manifest and icons. Once a new version finishes caching, reopen the app to use it. Run `node tools/measure.mjs` to reproduce the motion ranges.
 
 [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/dubiousvibecoder/JiggleLab/issues/new/choose) · [Data sources and attribution](MOTION.md#trajectory-over-a-stride)
 

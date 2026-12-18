@@ -1,4 +1,14 @@
 #dock{display:none}
+#install{color:var(--mint);border-color:#55e5c74d;background:#55e5c712;gap:6px}
+#install:hover{background:#55e5c725}
+#installStatus{font-size:12px;color:var(--muted);margin:0 0 12px}
+#installStatus.ready{color:var(--mint)}
+@media(max-width:1120px){.tagline{display:none}}
+@media(max-width:490px){header:has(#install:not([hidden])) #live{display:none}}
+@media(max-width:405px){#install{padding:0 8px;font-size:12px;gap:4px}}
+@media(max-width:375px){#install svg{display:none}}
+@media(max-width:355px){#install{width:38px;padding:0}#install svg{display:block}#install span{display:none}}
+@media(max-width:340px){header:has(#install:not([hidden])) #presets{font-size:0;gap:0}}
 #wardrobe{gap:8px;width:auto;padding:0 13px!important;color:#d4dce5;font-size:13px}
 #wardrobe.selected{color:var(--mint)}
 #palette{display:flex;align-items:center;justify-content:space-between;margin:14px 3px 2px}
@@ -122,3 +132,4 @@
  .panelHead{font-size:13px;padding:0 5px}
  .panelHead button{width:35px}
 }
+#offlineNotice{position:fixed;top:calc(env(safe-area-inset-top) + 76px);left:50%;transform:translateX(-50%);z-index:100;background:#13232b;color:var(--mint);border:1px solid #55e5c74d;border-radius:12px;padding:9px 15px;font-size:12px;text-align:center;pointer-events:none}

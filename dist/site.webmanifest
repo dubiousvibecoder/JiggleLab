@@ -1,6 +1,9 @@
 {
   "name": "JiggleLab",
   "short_name": "JiggleLab",
+  "id": "./",
+  "lang": "en",
+  "description": "Explore soft tissue and cloth physics in an interactive 3D simulator, online or offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
