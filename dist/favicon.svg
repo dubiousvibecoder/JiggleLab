@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <title>JiggleLab</title>
+  <defs>
+    <radialGradient id="night" cx=".32" cy=".15" r=".92">
+      <stop stop-color="#16414b"/>
+      <stop offset=".65" stop-color="#0d202c"/>
+      <stop offset="1" stop-color="#090e19"/>
+    </radialGradient>
+    <linearGradient id="mint" x2=".45" y2="1">
+      <stop stop-color="#baffeb"/>
+      <stop offset=".48" stop-color="#46f5cd"/>
+      <stop offset="1" stop-color="#12bfc8"/>
+    </linearGradient>
+  </defs>
+  <rect width="36" height="36" rx="8" fill="url(#night)"/>
+  <path transform="translate(18 18) scale(.87) translate(-18 -18)" fill="none"
+    stroke="url(#mint)" stroke-width="3.15" stroke-linecap="round"
+    d="M3 18Q8 3 18 9T33 8M3 24Q8 9 18 15T33 14M3 30Q8 15 18 21T33 20"/>
+</svg>
