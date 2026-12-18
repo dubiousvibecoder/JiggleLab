@@ -147,20 +147,19 @@ export function layers(root,uniforms){
     }
     top.configure(p,action,!!replay)
     const steps=Math.ceil(elapsed*(top.fit||top.open?120:90)-1e-6)
-    for(const part of [top,bottom]){
-      if(!part)continue
-      // Once lifted, the moving outline drives the mesh. Preserve the
-      // previous fit for cancellation instead of simulating a second
-      // invisible garment still fastened to the torso.
+    // Advance both dress panels together so they exchange contact impulses
+    // before velocities are committed. Preserve the fit during removal.
+    if(replay||!detached){
+      top.sample()
+      bottom?.sample()
       if(replay){
-        part.sample()
-        part.restore(part===top?replay.upper:replay.lower,p)
-      }else if(!detached){
-        part.sample()
-        for(let step=0;step<steps;step++)part.step(elapsed/steps,p,drive,pull,inertia)
+        top.restore(replay.upper,p)
+        bottom?.restore(replay.lower,p)
+      }else{
+        for(let step=0;step<steps;step++)top.step(elapsed/steps,p,drive,pull,inertia,bottom)
       }
-      part.render(p,removal,clearance,item.skirt)
     }
+    top.render(p,removal,clearance,item.skirt,bottom)
     if(top.join){
       const attr=outer.geometry.attributes.position
       buckles.forEach((b,k)=>{

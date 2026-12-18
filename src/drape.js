@@ -1,5 +1,6 @@
 import {clamp} from './physics.js'
 import {clothNormals} from './clothNormals.js'
+import {SelfContact,SurfaceContact} from './selfContact.js'
 import {carryStrap,clasp,hasClasp,sideBit} from './fasteners.js'
 
 // Coarsen the material surface for constraints. Edges come from triangles,
@@ -135,6 +136,7 @@ export class Drape {
     this.hand=action?.kind==='strap'?action:null
     this.fit=fit
     if(!changed)return
+    this.hasPrevious=false
     const r=this.rest,o=this.offset
     for(let a=0;a<r.length;a+=3){
       const bit=sideBit(r[a]),y=r[a+1]
@@ -237,7 +239,19 @@ export class Drape {
       ref[k]+=step*Math.max(0,1-Math.max(0,Math.sign(step)*ref[k]/11)**3)
     }
   }
-  step(dt,p,drive,pull,inertia){
+  step(dt,p,drive,pull,inertia,skirt){
+    const topology=this.split?this.opened:this.closed
+    if(!topology.collision||topology.collision.parts[1]!== (skirt??undefined)){
+      topology.collision=new SelfContact(skirt?[this,skirt]:[this])
+    }
+    topology.collision.capture()
+    this.predict(dt,p,drive,pull,inertia)
+    if(skirt)skirt.predict(dt,p,drive,pull,inertia)
+    topology.collision.project(pull)
+    this.commit(dt)
+    if(skirt)skirt.commit(dt)
+  }
+  predict(dt,p,drive,pull,inertia){
     const {x,velocity:v,offset:o,base,stress,anchor,grip}=this
     const tension=p.taut/100,folds=p.folds/100
     const tight=this.rigid ? .88 : .27+.59*tension
@@ -246,7 +260,7 @@ export class Drape {
     const pulling=pull?.drape===this&&!pull.removal
     const sliding=pulling&&pull.sliding
     if(sliding)this.slideTargets(pull)
-    const moved=sliding&&Math.hypot(...pull.delta)>.15
+    this.moved=sliding&&Math.hypot(...pull.delta)>.15
     stress.fill(0)
     const freeDrag=Math.exp(-dt*(1.5+.045*p.drag))
     const {rest:r,fit,open}=this
@@ -322,11 +336,16 @@ export class Drape {
         }
       }
     }
+  }
+  commit(dt){
+    this.hasPrevious=true
+    const {x,base,offset:o,velocity:v,grip,moved,fit,open}=this
+    const limit=fit||open?72:12
     for(let i=0;i<x.length;i++){
-      const limit=fit||open?72:12
       const next=clamp(x[i]-base[i],-limit,limit)
       v[i]=clamp((next-o[i])/dt,-110,110)
       o[i]=next
+      x[i]=base[i]+next
       if(moved&&grip[i-i%3]){
         this.slide[i]=next
         this.slipVelocity[i]=0
@@ -334,7 +353,21 @@ export class Drape {
       }
     }
   }
-  render(p,removal,surface,dress){
+  render(p,removal,surface,dress,skirt){
+    this.interpolate(p,removal,surface,dress)
+    skirt?.interpolate(p,removal,surface,dress)
+    if(!this.surfaceSolver||this.surfaceSolver.parts[1]!== (skirt??undefined)){
+      this.surfaceSolver=new SurfaceContact(skirt?[this,skirt]:[this])
+    }
+    this.surfaceSolver.project(removal&&Math.abs(removal.amount)>=.1)
+    for(const part of this.surfaceSolver.parts){
+      const {geo}=part.layer
+      geo.attributes.tension.needsUpdate=geo.attributes.position.needsUpdate=true
+      clothNormals(geo)
+      geo.boundingSphere=null
+    }
+  }
+  interpolate(p,removal,surface,dress){
     const {base,normal:n,geo}=this.layer
     const {indices,weights,starts,offset,stress}=this
     const pos=geo.attributes.position.array
@@ -368,9 +401,6 @@ export class Drape {
     if(!removal||Math.abs(removal.amount)<.1){
       for(let i=0;i<pos.length;i+=3)this.contact.project(pos,i,.21,this.surfaceContact)
     }
-    geo.attributes.tension.needsUpdate=geo.attributes.position.needsUpdate=true
-    clothNormals(geo)
-    geo.boundingSphere=null
   }
   pack(){
     const data=this.fit||this.open?new Int16Array(this.offset.length):new Int8Array(this.offset.length)
@@ -382,6 +412,7 @@ export class Drape {
       slide:this.slide.slice(),slipVelocity:this.slipVelocity.slice()}
   }
   restore(data,p){
+    this.hasPrevious=false
     if(data?.offset){
       if(data.offset.length!==this.offset.length)return
       for(const key of ['offset','velocity','stick','slide','slipVelocity'])this[key].set(data[key])

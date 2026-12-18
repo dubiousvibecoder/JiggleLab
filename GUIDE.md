@@ -44,13 +44,19 @@ Use **Clothing → Refasten & reapply** to close the clasp, return the straps to
 
 Each garment has its own mesh with stretch and bending constraints. The solver checks nearby points on the moving body during each step and checks the fine cloth mesh again after interpolating the deformation. It limits node travel on sudden drags. The contact shell accounts for surface relief and pasties. The stress map shows relative stretch. Fabric tension adjusts the fit, while Folds adjusts slack and fine wrinkles.
 
-The bodice and skirt of a dress meet at the waist. The hem swings with inertia. Large folds follow the mesh. Fine procedural wrinkles flatten under tension. The contact calculation samples the skin locally and does not solve cloth self-collisions. Tight folds, abrupt changes in shape or extreme dragging may still produce artifacts. Support and compression act separately on the tissue model according to each garment's coverage.
+The bodice and skirt of a dress meet at the waist. The hem swings with inertia. Large folds follow the mesh. Fine procedural wrinkles flatten under tension. Both panels exchange contact forces while the sewn waistband stays together. Support and compression act separately on the tissue model according to each garment's coverage.
+
+**Cloth self-collision is automatic.** Try dropping a strap, then switch from resting to running. The loose loop can strike the cup or another strap. Open the clasp and drag one panel toward the other with **Pull fabric (6)** to see the layers press against each other.
+
+The solver groups nearby nodes in a spatial grid. It tests edges against other edges and vertices against triangles, using the previous step to track which side each layer came from. The solver excludes local neighbours and the sewn waistband overlap. A final pass checks the detailed surface after folds and hand-guided motion are applied.
+
+These checks use discrete steps and approximate thickness. Very fast drags, tightly compressed layers and sudden changes in shape can still produce brief intersections.
 
 After a slide the solver stores local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams.
 
 The hand guides the strap over the shoulder. On release, the cloth solver frees the shoulder nodes and keeps both ends sewn to the garment. Gravity, torso acceleration, rotation, air resistance and skin contact determine the motion. Try releasing just one strap at rest, then switch to running. Reduce **Gravity** to see the difference in the hanging loop.
 
-Opening the clasp disconnects stretch and bending constraints across the front seam. Each panel has an elastic opening bias around its side seam. Fabric tension affects the opening angle. The panels can then move independently while remaining joined at the back. Both gestures reduce support on the affected side. The arms do not articulate and the solver omits cloth self-collision. Whole-garment removal uses a separate approximation that gathers the cloth around a moving outline of the torso.
+Opening the clasp disconnects stretch and bending constraints across the front seam. Each panel has an elastic opening bias around its side seam. Fabric tension affects the opening angle. The panels can then move independently while remaining joined at the back. Both gestures reduce support on the affected side. The arms do not articulate. During whole-garment removal the cloth gathers around a moving outline of the torso. Only the detailed surface pass remains active once the garment clears its attachments.
 
 Choose crosses, hearts, stars, flowers, circles, diamonds or butterflies under Clothing. Adjust their size and color. Pull and Slide leave both patches attached. If fabric covers a patch, move the fabric aside or remove it first. Use **Take off (8)** to peel each exposed patch separately.
 
