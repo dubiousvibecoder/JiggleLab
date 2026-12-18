@@ -1,0 +1,84 @@
+# JiggleLab user guide
+
+[Overview](README.md) · [Scene controls](#scene-controls) · [Motion measurements](MOTION.md)
+
+JiggleLab is an interactive, real-time simulator for breast motion, soft tissue and clothing. Experiment with gravity, movement, fabric tension and hand contact on a stylized 3D model.
+
+Download [JiggleLab.html](./JiggleLab.html) and open it in a browser with WebGL 2. The scene, simulation, styles, icons, fonts and licenses are embedded. The local file runs offline without a server or Node.js.
+
+## Hosting and touch controls
+
+Upload [dist/index.html](./dist/index.html) to the root of a static site. It contains the entire app. A custom Content Security Policy needs to allow the embedded scripts, styles and fonts and a worker created from a Blob. To reopen the app offline, use a local copy or a cached page.
+
+- In portrait mode the panels open below the model. In landscape they open to the right. Tap the current tab again to return to a full view.
+- Drag with one finger to use the active tool. Orbit with two fingers and pinch to zoom. Tap the frame icon to reset the view.
+- Tap the pin before grabbing to maintain contact when you lift your finger. Tap × to release. The Contact panel includes depth and finger curl. With Move torso selected, use + and − to adjust depth.
+- On slower devices, try lowering Mesh resolution and Iterations under Simulation.
+
+## Clothing
+
+Choose a sports bra, cupped bra, lace bralette, leather or crossed harness, satin or ribbed dress, latex bodysuit, latex bustier or lace-up corset. Each garment has a default color, support and compression. Pick a swatch or use the color wheel. Save combinations in Presets. Earlier sports bra presets are supported.
+
+**Pull fabric (6)** lifts a small patch. Hold a point and drag, then scroll or adjust Pull distance in Clothing. Release to let the fabric settle.
+
+**Slide fabric (7)** moves a wider patch along the body. Drag up, down or sideways to reposition a cup or hem. When you release the grip, the fabric retains its new position. Gravity and torso acceleration can then move it along the skin. Higher Friction in Contact resists slipping. Adjust Slip rate under Clothing to change how quickly it moves, or set it to 0% to stop the drift. To keep the hand attached, release with Shift or use the pin. Press Esc or tap × to release it. Restart to restore the initial fit.
+
+**Take off clothing (8)** uses the shirt icon with a down arrow. With playback running, grab the garment and drag up or down until the bar fills. Release to finish removing the garment, including the skirt of a dress. Release earlier or press Esc to cancel. Pasties stay attached. Choose a garment in Clothing to dress the model again.
+
+Each garment has its own mesh with stretch and bending constraints. The solver checks nearby points on the moving body during each step and checks the fine cloth mesh again after interpolating the deformation. It limits node travel on sudden drags. The contact shell accounts for surface relief and pasties. The stress map shows relative stretch. Fabric tension adjusts the fit, while Folds adjusts slack and fine wrinkles.
+
+The bodice and skirt of a dress meet at the waist. The hem swings with inertia. Large folds follow the mesh. Fine procedural wrinkles flatten under tension. The contact calculation samples the skin locally and does not solve cloth self-collisions. Tight folds, abrupt changes in shape or extreme dragging may still produce artifacts. Support and compression act separately on the tissue model according to each garment's coverage.
+
+After a slide the solver stores the local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams. During removal the simulation reduces support and gathers the garment around a moving outline of the torso. This approximates unfastening and clearing the shoulders or hips. Individual clasps and separate arm movements are not simulated.
+
+Choose crosses, hearts, stars, flowers, circles, diamonds or butterflies under Clothing. Adjust their size and color. Pasties adhere to the skin and can be worn alone or under clothing. The two fabric tools leave them in place.
+
+## Anatomy and censorship
+
+Censorship is on at startup and after resetting settings. It removes nipple and areola color and relief, including during replay. Pasties remain visible. Loading a preset preserves the current censorship setting.
+
+Turn censorship off under Anatomy to adjust nipple diameter (5–18 mm), height (0–9 mm), areola diameter (20–65 mm) and both colors. Changes appear immediately. Pasties flatten the relief underneath.
+
+## Scene controls
+
+| Tool | Action |
+|---|---|
+| 1 · Rotate model | Drag to turn the torso with inertia. Right-drag to orbit with any tool. When paused or replaying, the rotate tool also orbits. Scroll to zoom. F resets the view. |
+| 2 · Move torso | Drag in X and Y, hold Shift to rotate or scroll to move along Z. |
+| 3 · Grab soft tissue | Drag the surface. Start with Shift to pin a point and repeat for additional points. Esc releases all pins. |
+| 4 · Press | Hold and move the pressure point. Scroll to adjust depth during contact. |
+| 5 · Squeeze with hand | Click and drag. Scroll to curl the fingers or Shift-scroll to change depth. Release with Shift to pin. Esc releases the grip. |
+| 6 · Pull fabric | Hold and drag a garment away from the body. Scroll to change lift. |
+| 7 · Slide fabric | Drag a garment along the body. Use the horizontal arrow icon on touchscreens. |
+| 8 · Take off clothing | Drag the garment up or down. Release when the bar fills to remove it. |
+| Space, period, R | Pause or resume, step forward, restart with current settings. |
+
+For a side profile, choose Rest and Side. Breast size changes overall geometry. Geometry also provides individual controls for radius, projection, vertical scale, spacing, vertical position and asymmetry. Motion continues while the surface updates. Sag lowers the front relative to the fixed base. Lower fullness rounds out the underside. Their defaults are 25% and 65%. Both preserve calculated mass and are saved in presets. Gravity and garment support also influence the shape. The scales are illustrative.
+
+To inspect finger impressions, choose Rest and keep playback running. Press 5, grab the surface and release with Shift. Reduce Hand opacity to 0% in Contact. You can change finger curl, pressure and grip strength while holding. Right-drag to inspect from another angle.
+
+Motion includes Rest, Walk, Run, Jump and Bend. Speed adjusts movement tempo. The multiplier below the model changes the playback rate of the entire experiment. Additional accelerations in Environment use world axes. Positive Y acceleration increases the downward load.
+
+Combine the mesh, stress map and force arrows or select Surface to clear the overlays. The chart follows one surface point on each side in torso coordinates. Restarting establishes the zero position after settling. Choose displacement, velocity or acceleration. X is lateral, Y vertical and Z forward and back. The readout shows the peak-to-peak range over the visible four seconds for the model's left and right sides.
+
+For running, try a slower playback rate. The [trajectory report](Trajectories.html) compares recorded model configurations with study data. Change projection or scrub through the stride. The report uses fixed data and is independent of the current settings.
+
+## Presets and recording
+
+- Save named settings in Presets. Browser local storage may become unavailable after moving the file, switching browsers or clearing site data.
+- The red button starts or stops recording. The adjacent button replays the clip. Press it again to return to the live scene. Pause, single-step and camera controls work during replay.
+- The app keeps one clip of up to 30 seconds in memory. Starting a new recording, changing geometry or mesh resolution, loading a preset, resetting settings or closing the page clears the clip. Mesh changes are disabled while recording.
+
+## Model and limitations
+
+Each side uses a tetrahedral mesh. A fixed-step XPBD solver constrains edge lengths and cell volumes. Rear nodes attach to the chest wall. Node loads account for torso translation and rotation, node position and velocity. The visible surface interpolates node displacements.
+
+Bulk motion uses three coupled directions with elastic return and damping. Its influence increases from the base to the front surface. The local XPBD mesh takes the remaining load. See [motion measurements](MOTION.md) for calibration and limitations.
+
+Base mass applies to one side at the reference geometry, density of 1,000 kg/m³ and zero asymmetry. Simulated mass scales with density and the product of three mesh dimensions. Glandular tissue controls the size of the stiffer core. The remainder represents fat. Distributed restoring forces model ligaments with increasing resistance to stretch. Clothing adds support, damping, compression and surface edge resistance.
+
+The hand has a palm and five fingers with three segments each. Squeezing gathers tissue toward the grip. Finger pads press on the volume mesh, with finer impressions resolved on the visible surface. These indentations are not measured separately in the chart. Strong compression may cause intersections. Relative edge strain drives the stress map and the arrows approximate the resulting load. This is a visual simulation without biomechanical validation.
+
+## Development
+
+Install Node.js and run `npm ci`, `npm test`, then `npm run build`. The build bundles the files in `src` and overwrites JiggleLab.html and dist/index.html. Initial dependency installation requires access to npm.

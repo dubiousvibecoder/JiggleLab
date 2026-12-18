@@ -1,82 +1,110 @@
-# JiggleLab
+<p align="center">
+  <a href="https://jigglelab.pages.dev/"><img src="docs/media/cover.png" alt="Open JiggleLab — real-time soft tissue and cloth physics. Surface, strain and mesh views." width="100%"></a>
+</p>
 
-JiggleLab is an interactive, real-time simulator for breast motion, soft tissue and clothing. Experiment with gravity, movement, fabric tension and hand contact on a stylized 3D model.
+<h2 align="center"><a href="https://jigglelab.pages.dev/">▶ Live demo · jigglelab.pages.dev</a></h2>
 
-Download [JiggleLab.html](./JiggleLab.html) and open it in a browser with WebGL 2. The scene, simulation, styles, icons, fonts and licenses are embedded. The local file runs offline without a server or Node.js.
+<p align="center">
+  <strong><a href="https://github.com/dubiousvibecoder/JiggleLab/raw/refs/heads/main/JiggleLab.html">Download offline</a></strong>
+  &nbsp; · &nbsp; <a href="GUIDE.md">User guide</a>
+  &nbsp; · &nbsp; <a href="MOTION.md">Motion measurements</a>
+  &nbsp; · &nbsp; <a href="#development">Development</a>
+</p>
 
-## Hosting and touch controls
+**JiggleLab** is a browser-based simulator for breast motion and garment physics. Change the stride, adjust tissue stiffness, then watch how the same motion travels through the body and the fabric. Every control updates the simulation as it runs.
 
-Upload [dist/index.html](./dist/index.html) to the root of a static site. It contains the entire app. A custom Content Security Policy needs to allow the embedded scripts, styles and fonts and a worker created from a Blob. To reopen the app offline, use a local copy or a cached page.
+Open the demo in a **WebGL 2** browser on desktop or mobile. For offline use, download `JiggleLab.html` and open it directly. No account or installation required.
 
-- In portrait mode the panels open below the model. In landscape they open to the right. Tap the current tab again to return to a full view.
-- Drag with one finger to use the active tool. Orbit with two fingers and pinch to zoom. Tap the frame icon to reset the view.
-- Tap the pin before grabbing to maintain contact when you lift your finger. Tap × to release. The Contact panel includes depth and finger curl. With Move torso selected, use + and − to adjust depth.
-- On slower devices, try lowering Mesh resolution and Iterations under Simulation.
+<table>
+<tr>
+<td width="50%"><img src="docs/media/run.gif" alt="Slow-motion running cycle with the relative strain map enabled" width="100%"></td>
+<td width="50%"><img src="docs/media/pull.gif" alt="A simulated hand pinches and pulls the skirt of a satin dress, then releases the fabric" width="100%"></td>
+</tr>
+<tr>
+<td><strong>Follow the load</strong><br>Watch areas of higher strain move during a running stride in slow motion.</td>
+<td><strong>Pull and release</strong><br>Grab a patch of cloth and watch the surrounding folds stretch and settle.</td>
+</tr>
+</table>
 
-## Clothing
+## Try a 30-second experiment
 
-Choose a sports bra, cupped bra, lace bralette, leather or crossed harness, satin or ribbed dress, latex bodysuit, latex bustier or lace-up corset. Each garment has a default color, support and compression. Pick a swatch or use the color wheel. Save combinations in Presets. Earlier sports bra presets are supported.
+1. Choose **Run** under Motion. Leave the playback rate at **1×** and wait six seconds.
+2. In the chart, select **Displacement** and **Y**. Note the two peak-to-peak ranges in millimeters.
+3. Choose **Clothing → Sports bra**. Wait another six seconds and compare the same readings.
+4. Switch to **Side** and select **Z** to see how support changes forward and backward motion.
 
-**Pull fabric (6)** lifts a small patch. Hold a point and drag, then scroll or adjust Pull distance in Clothing. Release to let the fabric settle.
+The chart follows a surface point on each side relative to the torso. The [trajectory report](https://github.com/dubiousvibecoder/JiggleLab/raw/refs/heads/main/Trajectories.html) also shows the estimated center of mass during running. Download and open the report to scrub through a stride.
 
-**Slide fabric (7)** moves a wider patch along the body. Drag up, down or sideways to reposition a cup or hem. When you release the grip, the fabric retains its new position. Gravity and torso acceleration can then move it along the skin. Higher Friction in Contact resists slipping. Adjust Slip rate under Clothing to change how quickly it moves, or set it to 0% to stop the drift. To keep the hand attached, release with Shift or use the pin. Press Esc or tap × to release it. Restart to restore the initial fit.
+![JiggleLab desktop workspace with the live displacement chart, model controls and settings](docs/media/studio.jpg)
 
-**Take off clothing (8)** uses the shirt icon with a down arrow. With playback running, grab the garment and drag up or down until the bar fills. Release to finish removing the garment, including the skirt of a dress. Release earlier or press Esc to cancel. Pasties stay attached. Choose a garment in Clothing to dress the model again.
+## What you can change
 
-Each garment has its own mesh with stretch and bending constraints. The solver checks nearby points on the moving body during each step and checks the fine cloth mesh again after interpolating the deformation. It limits node travel on sudden drags. The contact shell accounts for surface relief and pasties. The stress map shows relative stretch. Fabric tension adjusts the fit, while Folds adjusts slack and fine wrinkles.
+| Area | Controls |
+| --- | --- |
+| Motion | Rest, walking, running, jumping and bending. Adjust cadence, sway, amplitude and external acceleration. |
+| Shape | Vary size, sag, lower fullness, spacing, projection and asymmetry independently. Censorship starts on. |
+| Tissue | Explore elasticity, damping, density, volume preservation, ligament stiffness and skin stiffness. |
+| Contact | Grab a point, press the surface or close a five-finger hand. Pin a grip and orbit the camera to inspect it. |
+| Inspection | Combine the volume mesh, stress map and force vectors. Plot displacement, velocity or acceleration along any axis. |
+| Playback | Save local presets, record up to 30 seconds in memory, slow down playback or advance one step at a time. |
 
-The bodice and skirt of a dress meet at the waist. The hem swings with inertia. Large folds follow the mesh. Fine procedural wrinkles flatten under tension. The contact calculation samples the skin locally and does not solve cloth self-collisions. Tight folds, abrupt changes in shape or extreme dragging may still produce artifacts. Support and compression act separately on the tissue model according to each garment's coverage.
+## Ten garments, two interacting meshes
 
-After a slide the solver stores the local contact offsets. Tangential load above a friction threshold moves these offsets within the limits imposed by the seams. During removal the simulation reduces support and gathers the garment around a moving outline of the torso. This approximates unfastening and clearing the shoulders or hips. Individual clasps and separate arm movements are not simulated.
+![Sports bra, satin dress, lace bralette, latex bodysuit and lace-up corset rendered in JiggleLab](docs/media/styles.png)
 
-Choose crosses, hearts, stars, flowers, circles, diamonds or butterflies under Clothing. Adjust their size and color. Pasties adhere to the skin and can be worn alone or under clothing. The two fabric tools leave them in place.
+Choose a garment and adjust its color, support, compression, tension and folds. Seven adhesive patterns can be worn separately or under clothing.
 
-## Anatomy and censorship
+| Tool | Gesture | On release |
+| --- | --- | --- |
+| **6 · Pull** | Lift a small patch away from the body. Scroll to change depth. | The cloth settles back. |
+| **7 · Slide** | Shift a wider patch along the skin. | Friction holds the new fit until gravity or movement makes it slip. |
+| **8 · Take off** | Drag up or down until the progress bar fills. | The garment clears the torso. Release early to cancel. |
 
-Censorship is on at startup and after resetting settings. It removes nipple and areola color and relief, including during replay. Pasties remain visible. Loading a preset preserves the current censorship setting.
+On touchscreens, select the matching toolbar icon and drag with one finger. Use two fingers to orbit or zoom. The [full guide](GUIDE.md) covers pinning, shortcuts, touch controls and hosting.
 
-Turn censorship off under Anatomy to adjust nipple diameter (5–18 mm), height (0–9 mm), areola diameter (20–65 mm) and both colors. Changes appear immediately. Pasties flatten the relief underneath.
+## How it works
 
-## Scene controls
+```mermaid
+flowchart LR
+    A[Torso motion] --> B[Local acceleration]
+    B --> C[Soft tissue solver]
+    C --> D[Skin surface]
+    D --> E[Cloth contact]
+    F[Hand input] --> C
+    F --> E
+    D --> G[WebGL 2]
+    E --> G
+```
 
-| Tool | Action |
-|---|---|
-| 1 · Rotate model | Drag to turn the torso with inertia. Right-drag to orbit with any tool. When paused or replaying, the rotate tool also orbits. Scroll to zoom. F resets the view. |
-| 2 · Move torso | Drag in X and Y, hold Shift to rotate or scroll to move along Z. |
-| 3 · Grab soft tissue | Drag the surface. Start with Shift to pin a point and repeat for additional points. Esc releases all pins. |
-| 4 · Press | Hold and move the pressure point. Scroll to adjust depth during contact. |
-| 5 · Squeeze with hand | Click and drag. Scroll to curl the fingers or Shift-scroll to change depth. Release with Shift to pin. Esc releases the grip. |
-| 6 · Pull fabric | Hold and drag a garment away from the body. Scroll to change lift. |
-| 7 · Slide fabric | Drag a garment along the body. Use the horizontal arrow icon on touchscreens. |
-| 8 · Take off clothing | Drag the garment up or down. Release when the bar fills to remove it. |
-| Space, period, R | Pause or resume, step forward, restart with current settings. |
+- **Motion and inertia.** [motion.js](src/motion.js) drives the torso procedurally. Translation and rotation determine the inertial loads in the torso frame.
+- **Soft tissue.** [physics.js](src/physics.js) combines three coupled bulk motion modes with a tetrahedral mesh. Extended Position-Based Dynamics (XPBD) constrains edge lengths and cell volumes at a fixed time step. The default solver rate is 120 Hz.
+- **Surface and contact.** [sculpt.js](src/sculpt.js) builds a smooth surface from an implicit shape and interpolates the volume mesh onto it. [hand.js](src/hand.js) models the palm and articulated fingers. [contact.js](src/contact.js) samples the moving skin for cloth collision checks.
+- **Cloth.** [drape.js](src/drape.js) solves stretch and bending constraints on a coarse lattice, then transfers the motion to a finer garment mesh. Friction controls slip. Garment support and compression act separately on the tissue solver.
+- **Rendering.** [studio.js](src/studio.js) uses Three.js and custom shaders. A Web Worker rebuilds the surface after shape changes. [esbuild](build.mjs) packages the application, worker, Lucide icons and Manrope font into one file.
 
-For a side profile, choose Rest and Side. Breast size changes overall geometry. Geometry also provides individual controls for radius, projection, vertical scale, spacing, vertical position and asymmetry. Motion continues while the surface updates. Sag lowers the front relative to the fixed base. Lower fullness rounds out the underside. Their defaults are 25% and 65%. Both preserve calculated mass and are saved in presets. Gravity and garment support also influence the shape. The scales are illustrative.
+## What the measurements mean
 
-To inspect finger impressions, choose Rest and keep playback running. Press 5, grab the surface and release with Shift. Reduce Hand opacity to 0% in Contact. You can change finger curl, pressure and grip strength while holding. Right-drag to inspect from another angle.
+The [calibration notes](MOTION.md) compare model trajectories with published measurements. The table shows root mean square 3D position error after aligning each stride in time. Lower values indicate a closer fit.
 
-Motion includes Rest, Walk, Run, Jump and Bend. Speed adjusts movement tempo. The multiplier below the model changes the playback rate of the entire experiment. Additional accelerations in Environment use world axes. Positive Y acceleration increases the downward load.
+| Comparison | Before tuning | After tuning |
+| --- | ---: | ---: |
+| Running · left center of mass | 6.81 mm | **5.25 mm** |
+| Brisk walking · left surface marker | 19.69 mm | **15.32 mm** |
 
-Combine the mesh, stress map and force arrows or select Surface to clear the overlays. The chart follows one surface point on each side in torso coordinates. Restarting establishes the zero position after settling. Choose displacement, velocity or acceleration. X is lateral, Y vertical and Z forward and back. The readout shows the peak-to-peak range over the visible four seconds for the model's left and right sides.
-
-For running, try a slower playback rate. The [trajectory report](Trajectories.html) compares recorded model configurations with study data. Change projection or scrub through the stride. The report uses fixed data and is independent of the current settings.
-
-## Presets and recording
-
-- Save named settings in Presets. Browser local storage may become unavailable after moving the file, switching browsers or clearing site data.
-- The red button starts or stops recording. The adjacent button replays the clip. Press it again to return to the live scene. Pause, single-step and camera controls work during replay.
-- The app keeps one clip of up to 30 seconds in memory. Starting a new recording, changing geometry or mesh resolution, loading a preset, resetting settings or closing the page clears the clip. Mesh changes are disabled while recording.
-
-## Model and limitations
-
-Each side uses a tetrahedral mesh. A fixed-step XPBD solver constrains edge lengths and cell volumes. Rear nodes attach to the chest wall. Node loads account for torso translation and rotation, node position and velocity. The visible surface interpolates node displacements.
-
-Bulk motion uses three coupled directions with elastic return and damping. Its influence increases from the base to the front surface. The local XPBD mesh takes the remaining load. See [motion measurements](MOTION.md) for calibration and limitations.
-
-Base mass applies to one side at the reference geometry, density of 1,000 kg/m³ and zero asymmetry. Simulated mass scales with density and the product of three mesh dimensions. Glandular tissue controls the size of the stiffer core. The remainder represents fat. Distributed restoring forces model ligaments with increasing resistance to stretch. Clothing adds support, damping, compression and surface edge resistance.
-
-The hand has a palm and five fingers with three segments each. Squeezing gathers tissue toward the grip. Finger pads press on the volume mesh, with finer impressions resolved on the visible surface. These indentations are not measured separately in the chart. Strong compression may cause intersections. Relative edge strain drives the stress map and the arrows approximate the resulting load. This is a visual simulation without biomechanical validation.
+Each comparison uses one participant and the same data used for tuning. Walking still has a substantial vertical mismatch. The stress map shows relative mesh strain. It cannot predict injury or clinical outcomes. Fine wrinkles are procedural, cloth self-collision is omitted, and garment removal approximates how fabric clears the torso.
 
 ## Development
 
-Install Node.js and run `npm ci`, `npm test`, then `npm run build`. The build bundles the files in `src` and overwrites JiggleLab.html and dist/index.html. Initial dependency installation requires access to npm.
+With Node.js and npm installed, run these commands from the repository root.
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+The build writes identical copies to [JiggleLab.html](JiggleLab.html) for local use and [dist/index.html](dist/index.html) for static hosting. Run `node tools/measure.mjs` to reproduce the motion ranges.
+
+[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/dubiousvibecoder/JiggleLab/issues/new/choose) · [Data sources and attribution](MOTION.md#trajectory-over-a-stride)
+
+Third-party software and font licenses are embedded in the HTML builds. The derived walking curve in the report retains the [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) terms of DynaBreastLite.
