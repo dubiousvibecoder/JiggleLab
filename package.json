@@ -8,8 +8,14 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "check": "npm test && npm run build && node tools/check-build.mjs",
+    "preview": "node tools/preview.mjs",
+    "test:browser": "node tools/browser-smoke.mjs"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
 }

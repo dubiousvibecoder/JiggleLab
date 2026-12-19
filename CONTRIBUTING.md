@@ -4,10 +4,10 @@ For a reproducible bug report, start from **Reset settings** and list only the s
 
 ## Local checks
 
-1. Run `npm ci` to install the locked dependencies.
+1. Use Node.js 24 and run `npm ci` to install the locked dependencies. See [Development](DEVELOPMENT.md) for local and Codex Cloud setup.
 2. Edit the modules in [src](src). For changes to the dynamics, add a regression case in [test](test) that measures the behavior you expect.
-3. Run `npm test` and `npm run build`. Commit the regenerated HTML files with runtime changes. Avoid editing the bundles directly.
-4. Open [JiggleLab.html](JiggleLab.html) offline. Check the affected interaction with a mouse and at a narrow viewport. Mention which browsers or devices you actually used.
+3. Run `npm run check` to test, build and verify packaging. Include changes to `JiggleLab.html` and `dist/` with the source. Avoid editing the bundles directly.
+4. Run `npm run test:browser` with Chrome installed. Check the affected interaction with a mouse and at a narrow viewport. Mention which browsers or devices you actually used.
 
 ## Physics changes
 

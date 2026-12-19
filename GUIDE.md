@@ -142,4 +142,4 @@ The [hip measurements](MOTION.md#hip-motion) cover walking excursion and hip ang
 
 ## Development
 
-Install Node.js and run `npm ci`, `npm test`, then `npm run build`. The build regenerates `JiggleLab.html` and the web app in `dist/`, including its versioned service worker. Initial dependency installation requires access to npm.
+Install Node.js 24 and run `npm ci`, then `npm run check`. This tests the simulator, regenerates `JiggleLab.html` and the web app in `dist/`, and verifies the packaged files. Initial dependency installation requires access to npm. See [Development](DEVELOPMENT.md) for browser tests, the local preview and Codex Cloud setup.

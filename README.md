@@ -134,16 +134,25 @@ Each comparison uses one participant and the same data used for tuning. Walking 
 
 ## Development
 
-With Node.js and npm installed, run these commands from the repository root.
+[![JiggleLab CI](https://github.com/dubiousvibecoder/JiggleLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dubiousvibecoder/JiggleLab/actions/workflows/ci.yml)
+
+To work from your phone, follow the [Codex Cloud setup](DEVELOPMENT.md#first-cloud-task). For local development, use Node.js 24 and run these commands from the repository root. The browser test uses installed Chrome.
 
 ```sh
 npm ci
-npm test
-npm run build
+npm run check
+npm run test:browser
+npm run preview
 ```
+
+The [development guide](DEVELOPMENT.md) explains the checks, browser setup and deployment. Open [the preview](http://127.0.0.1:4173/) after the server starts.
 
 The build writes a self-contained [JiggleLab.html](JiggleLab.html) for local use. Serve the entire [dist](dist/) directory over HTTPS or localhost for installation and offline caching. The service worker saves a versioned copy of the simulator, manifest and icons. Once a new version finishes caching, reopen the app to use it. Run `node tools/measure.mjs` to reproduce the motion ranges.
 
-[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/dubiousvibecoder/JiggleLab/issues/new/choose) · [Data sources and attribution](MOTION.md#trajectory-over-a-stride)
+| For help with | Read |
+| --- | --- |
+| Assigning a task to Codex | [Agent instructions](AGENTS.md) · [Example phone prompt](DEVELOPMENT.md#example-phone-prompt) |
+| Finding code and understanding the solver | [Architecture](ARCHITECTURE.md) · [Physics](PHYSICS.md) · [Data sources and attribution](MOTION.md#trajectory-over-a-stride) |
+| Tracking changes and proposing improvements | [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/dubiousvibecoder/JiggleLab/issues/new/choose) |
 
 Third-party software and font licenses are embedded in the HTML builds. The derived walking curve in the report retains the [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) terms of DynaBreastLite.
