@@ -10,6 +10,7 @@ const bin=x=>Math.floor(x/pitch+32)
 export class SkinContact {
   constructor(source,apex){
     this.source=source
+    this.lower=!apex
     this.head=new Int32Array(plane*width)
     this.inner=new Float32Array(plane)
     const rest=source.attributes.original.array
@@ -17,6 +18,7 @@ export class SkinContact {
     this.points=new Float32Array(rest.length)
     this.radius2=new Float32Array(rest.length)
     for(let i=0;i<rest.length;i+=3){
+      if(!apex)continue
       const a=apex[+(rest[i]>0)]
       this.radius2[i]=(rest[i]-a.x)**2+(rest[i+1]-a.y)**2+(rest[i+2]-a.z)**2
     }
@@ -40,19 +42,21 @@ export class SkinContact {
       if(!shield&&height&&r<6.25)h=height*(.24*Math.exp(-r/1.45)+.76*Math.exp(-r*r/width4))
       const x=points[i]=v[i]+n[i]*h,y=points[i+1]=v[i+1]+n[i+1]*h,z=points[i+2]=v[i+2]+n[i+2]*h
       if(outlineOnly)continue
-      const column=bin(x)+width*bin(y)
+      const by=bin(y+(this.lower?48:0)),bz=bin(z-(this.lower?9:0))
+      if(by<0||by>=width||bz<0||bz>=width)continue
+      const column=bin(x)+width*by
       // Keep the deepest front-facing sample in each chest column. The
       // inner envelope remains usable when a tight fold closes over cloth
       // and the nearest skin moves outside the local contact band.
       if(z>3&&n[i+2]>0&&z<inner[column])inner[column]=z
-      const key=column+plane*bin(z)
+      const key=column+plane*bz
       next[i]=head[key]
       head[key]=i
     }
   }
   nearest(x,y,z){
     const {head,next,points:v}=this
-    const key=bin(x-pitch*.5)+width*bin(y-pitch*.5)+plane*bin(z-pitch*.5)
+    const key=bin(x-pitch*.5)+width*bin(y-pitch*.5+(this.lower?48:0))+plane*bin(z-pitch*.5-(this.lower?9:0))
     let best=Infinity,index=-1
     for(let k=0;k<8;k++){
       for(let j=head[key+corners[k]];j>=0;j=next[j]){
@@ -68,7 +72,7 @@ export class SkinContact {
   project(pos,i,gap,cache,stick=false){
     const x=pos[i],y=pos[i+1]
     let z=pos[i+2]
-    if(y< -34||y>34||Math.abs(x)>32||Math.abs(z)>35)return
+    if(this.lower?(Math.abs(y+48)>38||Math.abs(z-9)>38||Math.abs(x)>37):(y< -34||y>34||Math.abs(x)>32||Math.abs(z)>35))return
     if(z>3&&Math.abs(x)<12&&y> -12&&y<20){
       const floor=this.inner[bin(x)+width*bin(y)]
       if(floor!==Infinity&&z<floor-.15)z=pos[i+2]=floor

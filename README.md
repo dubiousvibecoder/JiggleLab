@@ -13,9 +13,21 @@
   &nbsp; · &nbsp; <a href="#development">Development</a>
 </p>
 
-**JiggleLab** is a browser-based simulator for breast motion and garment physics. Change the stride, adjust tissue stiffness, then watch how the same motion travels through the body and the fabric. Every control updates the simulation as it runs.
+**JiggleLab** is a browser-based simulator for breast, glute and garment physics. Change the stride, adjust tissue stiffness, then watch how the same motion travels through the body and the fabric. Every control updates the simulation as it runs.
 
 Open the demo in a **WebGL 2** browser on desktop or mobile. No account is required.
+
+## One stride, two views
+
+<p align="center"><a href="https://jigglelab.pages.dev/#jl=1&amp;region=both&amp;mode=run&amp;freq=2.5&amp;cloth=true&amp;bottom=sport"><img src="docs/media/dual.gif" alt="Side and rear views of the same running stride in slow motion, with a sports top, shorts and motion paths" width="800"></a></p>
+
+| Simulation area | Open an example | What to watch |
+| --- | --- | --- |
+| **Breasts** · default | [Walking](https://jigglelab.pages.dev/) | Watch the chest move relative to the rib cage. |
+| **Breasts & Butt** | [Run with a sports top and shorts](https://jigglelab.pages.dev/#jl=1&region=both&mode=run&freq=2.5&cloth=true&bottom=sport) | Compare solid chest curves and dashed hip curves on the same scale. |
+| **Butt** | [Squats in leggings](https://jigglelab.pages.dev/#jl=1&region=butt&mode=squat&freq=0.45&bottom=leggings) | Start from behind. Switch to Side to inspect hip flexion and the shape under load. |
+
+Select **Motion paths** for the last second of travel. The chart covers four seconds. Try **Sit** to see the seat limit downward motion, then switch to **Manual pelvis** and change the tilt.
 
 ### Move your phone or share a setup
 
@@ -56,18 +68,19 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 | Area | Controls |
 | --- | --- |
-| Motion | Rest, walking, running, jumping, bending and phone motion. Adjust cadence, sway, amplitude, external acceleration and sensor sensitivity. |
+| Motion | Walk, run, jump, bend, squat, lunge, climb stairs, sway, circle, sit or dance. Drive the model manually or move your phone. Adjust cadence, sway, amplitude, external acceleration and sensor sensitivity. |
 | Shape | Vary size, sag, lower fullness, spacing, projection and asymmetry independently. Censorship starts on. |
+| Hips | Change size, width, height, projection, roundness, sag, spacing, asymmetry, fullness, crease, pelvis width and thigh volume. Muscle fraction, tone and skin tension affect the response on both sides. |
 | Tissue | Explore elasticity, damping, density, volume preservation, ligament stiffness and skin stiffness. |
-| Contact | Grab a point, press the surface or close a five-finger hand. Pin a grip and orbit the camera to inspect it. |
+| Contact | Grab a point, press the surface or close a five-finger hand. Pin a hand and use another, or touch two places at once. |
 | Inspection | Combine the volume mesh, stress map and force vectors. Plot displacement, velocity or acceleration along any axis. |
 | Playback | Save local presets, record up to 30 seconds in memory, slow down playback or advance one step at a time. |
 
-## Ten garments, two interacting meshes
+## Clothing and contact
 
 ![Sports bra, satin dress, lace bralette, latex bodysuit and lace-up corset rendered in JiggleLab](docs/media/styles.png)
 
-Choose a garment and adjust its color, support, compression, tension and folds. Seven adhesive patterns can be worn separately or under clothing.
+Mix ten upper garments with nine lower options, including briefs, a thong, shorts, leggings, jeans, a skirt, latex shorts, running shorts and a hip harness. In the combined view, dresses and the latex bodysuit include their own lower panel. Choose a garment and adjust its color, support, compression, tension and folds. Seven adhesive patterns can be worn separately or under clothing.
 
 With **Take off (8)**, slide a gold clasp sideways or pull a single strap down from the shoulder. Support changes on the affected side. Drag an exposed pastie to peel it off independently. See the [gesture guide](GUIDE.md#using-the-hand-to-take-things-off) for compatible garments and how to restore the fit.
 
@@ -94,13 +107,16 @@ flowchart LR
 ```
 
 - **Motion and inertia.** [motion.js](src/motion.js) drives the torso procedurally. Translation and rotation determine the inertial loads in the torso frame.
+- **Pelvis and legs.** [hips.js](src/hips.js) builds the lower surface and two independent soft bodies. Each uses its own hip flexion and muscle activation. Both share one set of sliders. [lowerCloth.js](src/lowerCloth.js) fits the lower garments and models a skirt spanning both legs.
 - **Soft tissue.** [physics.js](src/physics.js) combines three coupled bulk motion modes with a tetrahedral mesh. Extended Position-Based Dynamics (XPBD) constrains edge lengths and cell volumes at a fixed time step. The default solver rate is 120 Hz.
 - **Surface and contact.** [sculpt.js](src/sculpt.js) builds a smooth surface from an implicit shape and interpolates the volume mesh onto it. [hand.js](src/hand.js) models the palm and articulated fingers. [contact.js](src/contact.js) samples the moving skin for cloth collision checks.
 - **Cloth.** [drape.js](src/drape.js) solves stretch and bending constraints on a coarse lattice, then transfers the motion to a finer garment mesh. Released straps swing under gravity and torso acceleration. Unclasping disconnects the front edges in both meshes so the panels can swing apart. Garment support and compression act separately on the tissue solver.
-- **Cloth self-collision.** [selfContact.js](src/selfContact.js) checks nearby edges and triangles so loose straps, folds and open panels push each other apart. The bodice and skirt of a dress also interact. A second pass separates close points on the detailed surface.
+- **Cloth self-collision.** [selfContact.js](src/selfContact.js) checks nearby edges and triangles so loose straps, folds and open panels push each other apart. In the chest view, a dress shares contact between the bodice and skirt. The extended view solves upper and lower panels separately. A second pass separates close points on the detailed surface.
 - **Rendering.** [studio.js](src/studio.js) uses Three.js and custom shaders. A Web Worker rebuilds the surface after shape changes. [esbuild](build.mjs) packages the application, worker, Lucide icons and Manrope font into one file.
 
 ## What the measurements mean
+
+The numbers below cover the original **Breasts** mode only. The hip model, leg motion and seating contact are procedural visual approximations without motion-capture calibration.
 
 The [calibration notes](MOTION.md) compare model trajectories with published measurements. The table shows root mean square 3D position error after aligning each stride in time. Lower values indicate a closer fit.
 

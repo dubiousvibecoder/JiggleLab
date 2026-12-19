@@ -116,13 +116,15 @@ export function layers(root,uniforms){
       outer.geometry.dispose()
       top=bottom=null
       if(item){
-        const layer=cutSurface(source,neckline(item.id,uniforms.hem.value,uniforms.apex.value))
+        const cut=neckline(item.id,uniforms.hem.value,uniforms.apex.value)
+        const layer=cutSurface(source,p.region==='both'&&item.id===8?(x,y,z)=>Math.min(y+14.9,cut(x,y,z)):cut,
+          p.region==='both'&&[1,6,7,8].includes(item.id)?.76:0)
         tailor(layer,item,uniforms.apex.value,uniforms.hem.value)
         outer.geometry=layer.geo
-        top=new Drape(layer,item)
+        top=new Drape(layer,item,false,p.region==='both'&&[1,6,7,8].includes(item.id)?2:undefined)
         if(hasClasp(item.id))top.join=seam(layer.geo,uniforms.hem.value)
         top.contact=new SkinContact(source,uniforms.apex.value)
-        if(item.skirt){
+        if(item.skirt&&p.region!=='both'){
           // Build a reproducible reference lattice even mid-swing or on replay.
           skirt(item,uniforms.tint.value,[0,0])
           const geo=skirt.mesh.geometry
@@ -132,7 +134,7 @@ export function layers(root,uniforms){
         }
       }
     }
-    skirt(item,uniforms.tint.value,swing)
+    skirt(p.region==='both'?null:item,uniforms.tint.value,swing)
     const elapsed=Math.min(.075,Math.max(0,time-previous))
     previous=time
     if(!top)return
@@ -146,7 +148,7 @@ export function layers(root,uniforms){
       bottom.layer.normal.set(skirt.mesh.geometry.attributes.normal.array)
     }
     top.configure(p,action,!!replay)
-    const steps=Math.ceil(elapsed*(top.fit||top.open?120:90)-1e-6)
+    const steps=Math.ceil(elapsed*(top.fit||top.open?120:p.region==='both'?60:90)-1e-6)
     // Advance both dress panels together so they exchange contact impulses
     // before velocities are committed. Preserve the fit during removal.
     if(replay||!detached){

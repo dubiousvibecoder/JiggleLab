@@ -32,6 +32,7 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET')return
   const url=new URL(request.url)
   url.search=''
+  url.hash=''
   const entry=request.mode==='navigate' && (url.href===home||url.href===home+'index.html')
   if(!entry&&!urls.includes(url.href))return
   event.respondWith((async()=>{

@@ -50,6 +50,7 @@ export function profileOffset(form,depth){
 export function sectionHeight(form,depth,upper){
   const t=clamp(depth/form.d,0,1)
   const transfer=.25*form.fullness*4*t*(1-t)*(1.25-.5*t)
+  if(form.rear)return form.h*(upper?1+.32*form.upper:.84+.27*form.fullness)
   return form.h*(upper?1.29-transfer*.72:.91+transfer)
 }
 
@@ -62,8 +63,8 @@ function volume(x,a,b,c,d){
 }
 
 export class Tissue {
-  constructor(p,side){
-    const {r,h,d,c,y}=this.form=shape(p,side)
+  constructor(p,side,form=shape(p,side)){
+    const {r,h,d,c,y}=this.form=form
     const N=p.grid, L=Math.ceil(N/2), row=N+1, plane=row*row
     this.count=(L+1)*plane
     const x=this.x=new Float64Array(this.count*3)
@@ -83,10 +84,10 @@ export class Tissue {
       const a=3*(i+j*row+k*plane), u=2*i/N-1,v=2*j/N-1,t=k/L
       const f=u*Math.sqrt(1-v*v/2),g=v*Math.sqrt(1-u*u/2)
       const z=t*d*Math.sqrt(Math.max(.038,1-f*f-g*g))*projectionAt(g)
-      const lateral=r*f*widthAt(g)+.12*z
-      x[a]=side*(c+lateral)
+      const lateral=form.rear?r*f*widthAt(g):r*f*widthAt(g)+.12*z
+      x[a]=side*(form.rear?Math.max(.16,c+lateral):c+lateral)
       x[a+1]=y+g*sectionHeight(this.form,z,g>0)+profileOffset(this.form,z)
-      x[a+2]=7.65+z-.25*lateral
+      x[a+2]=form.rear?-6-z:7.65+z-.25*lateral
       this.weight[a]=k?1:0
       this.skin[a]=k===L||i===0||j===0||i===N||j===N?1:0
       if(i*j*k===0)continue
@@ -107,10 +108,12 @@ export class Tissue {
       const a=edges[i],b=edges[i+1]
       const u=((x[a]+x[b])*.5*side-c)/r
       const v=((x[a+1]+x[b+1])*.5-y)/h
-      const w=((x[a+2]+x[b+2])*.5-7.65)/d-.38
+      const w=(form.rear?-(x[a+2]+x[b+2])*.5-6:(x[a+2]+x[b+2])*.5-7.65)/d-.38
       this.core[i]=clamp((u*u+v*v+1.75*w*w)**1.5,0,1)
     }
     this.cells=Float64Array.from(cells)
+    this.volumeScale=new Float64Array(cells.length/6)
+    for(let i=0;i<cells.length;i+=6)this.volumeScale[i/6]=Math.abs(cells[i+4])**(4/3)
     this.tip=3*(L*plane+Math.floor(N/2)*(row+1))
     this.mean=[0,0,0]
     this.force=[0,0,0]
@@ -120,7 +123,7 @@ export class Tissue {
     this.offsetSpeed=x.slice().fill(0)
     this.mobility=x.slice().fill(0)
     for(let a=0;a<x.length;a+=3){
-      const depth=(x[a+2]-7.65+.25*(side*x[a]-c))/d
+      const depth=(form.rear?-x[a+2]-6:x[a+2]-7.65+.25*(side*x[a]-c))/d
       // Transfer shear through the whole mobile volume. The wall stays fixed,
       // but even the middle layer moves almost as far as the front surface.
       this.mobility[a]=this.weight[a]*(1-(1-clamp(depth,0,1))**6)
@@ -140,16 +143,17 @@ export class Tissue {
     if(rotation){
       const {translation,accel}=rotation
       for(let q=0;q<3;q++){
-        drive[q]=clamp(translation[q]-accel[q]*side*c-accel[q+3]*y-accel[q+6]*(7.65+.65*d),-4200,4200)
+        drive[q]=clamp(translation[q]-accel[q]*side*c-accel[q+3]*y-accel[q+6]*(this.form.rear?-6-.65*d:7.65+.65*d),-4200,4200)
       }
     }
     const compliance=stiff/1.42*(.65+.35*p.ligament/52)
-    const damping=5+p.viscosity*.18+p.drag*.055+support*14
-    const k=[105,183,123],limits=[.48*r,.62*h,.3*d]
+    const damping=(this.form.rear?12:5)+p.viscosity*.18+p.drag*.055+support*14
+    const rear=this.form.rear
+    const k=rear?[325,565,418]:[105,183,123],limits=rear?[.26*r,.36*h,.24*d]:[.48*r,.62*h,.3*d]
     // Oblique support converts vertical stretch and recovery into a lateral
     // restoring load, so radial movement can peak before vertical movement.
-    const radial=80*compliance*s[1]+2*v[1]
-    const load=[drive[0]-side*radial,drive[1]+.13*side*drive[0]+.13*drive[2],drive[2]+.18*drive[1]]
+    const radial=rear?32*compliance*s[1]+.8*v[1]:80*compliance*s[1]+2*v[1]
+    const load=[drive[0]-side*radial,drive[1]+.13*side*drive[0]+.13*drive[2],drive[2]+(rear?-.12:.18)*drive[1]]
     for(let q=0;q<3;q++){
       const stretch=s[q]/limits[q]
       const spring=k[q]*compliance*(1+1.3*stretch**4)+support*(q===0?710:540)
@@ -169,7 +173,7 @@ export class Tissue {
     // Attachment area grows with size too. Bound explicit stiffness at very low masses.
     const area=form.r*form.h/56.25
     const stiff=(.48+p.elastic/80+p.gland/350)*clamp((.5*area/mass)**.8,.32,2.6)
-    const item=outfit(p),support=item?p.support/100*supportScale*restraint(p,this.form.side):0
+    const item=form.rear?null:outfit(p),support=form.rear?p.hipSupport:item?p.support/100*supportScale*restraint(p,this.form.side):0
     if(item!==this.worn){
       this.worn=item
       this.coverage=item&&item.id!==1?garmentWeights(this,item):null
@@ -192,7 +196,7 @@ export class Tissue {
     const driveSum=[0,0,0]
     for(let a=0;a<x.length;a+=3){
       if(!weight[a])continue
-      const depth=clamp((rest[a+2]-7.65+.25*(rest[a]*form.side-form.c))/form.d,0,1)
+      const depth=clamp((form.rear?-rest[a+2]-6:rest[a+2]-7.65+.25*(rest[a]*form.side-form.c))/form.d,0,1)
       const ligament=p.ligament*clamp(.61+1.08*(rest[a+1]-form.y)/form.h,.06,1.8)
       const tension=Math.max(0,(rest[a+1]-x[a+1])/form.h-.28)
       const localSupport=coverage?support*coverage[a]:support
@@ -200,7 +204,7 @@ export class Tissue {
       const rx=x[a],ry=x[a+1],rz=x[a+2]
       for(let q=0;q<3;q++){
         const i=a+q
-        const bias=(q===2?-p.compression*.021:q===1?1.05:0)*Math.min(1,localSupport)*depth
+        const bias=form.rear?depth*(q===1?p.activation*1.4-.9*p.flex:q===2?1.3*localSupport-.85*p.activation:0):(q===2?-p.compression*.021:q===1?1.05:0)*Math.min(1,localSupport)*depth
         const delta=x[i]-rest[i]
         let drive=acc[q]
         if(rotation){
@@ -247,7 +251,10 @@ export class Tissue {
           x[i]=rest[i]+dx*s;x[i+1]=rest[i+1]+dy*s;x[i+2]=rest[i+2]+dz*s
         }
         x[i]=form.side*Math.max(.08,form.side*(x[i]+offset[i]))-offset[i]
-        x[i+2]=Math.max(x[i+2],7.5-.25*((x[i]+offset[i])*form.side-form.c)-offset[i+2])
+        if(form.rear){
+          x[i+2]=Math.min(x[i+2],-5.6-offset[i+2])
+          if(p.seat&&x[i+2]<-6)x[i+1]=Math.max(x[i+1],p.seat-offset[i+1])
+        }else x[i+2]=Math.max(x[i+2],7.5-.25*((x[i]+offset[i])*form.side-form.c)-offset[i+2])
       }
     }
     for(let a=0;a<x.length;a+=3){
@@ -276,7 +283,7 @@ export class Tissue {
       const dx=v*k-s*j,dy=s*i-u*k,dz=u*j-v*i
       const ax=-bx-cx-dx,ay=-by-cy-dy,az=-bz-cz-dz
       const sum=w[a]*(ax*ax+ay*ay+az*az)+w[b]*(bx*bx+by*by+bz*bz)+w[c]*(cx*cx+cy*cy+cz*cz)+w[d]*(dx*dx+dy*dy+dz*dz)
-      const alpha=alpha0*Math.abs(t[q+4])**(4/3)
+      const alpha=alpha0*this.volumeScale[q/6]
       const dl=(t[q+4]-(u*bx+v*by+s*bz)-alpha*t[q+5])/(sum+alpha+.000001)
       t[q+5]+=dl
       const A=w[a]*dl,B=w[b]*dl,C=w[c]*dl,D=w[d]*dl

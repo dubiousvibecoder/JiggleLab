@@ -62,6 +62,14 @@ export function motionTarget(phase,p,manual){
       .03+.2*compression,0,sway*Math.sin(stride)*.34)
   }
   if(p.mode==='bend')add(0,-1+Math.cos(phase),2*s,.55*s,sway*Math.cos(stride),sway*s)
+  const dip=(1-c)*.5,step=Math.sin(stride)
+  if(p.mode==='squat')add(0,-13*dip,-5*dip,.34*dip,0,0)
+  if(p.mode==='lunge')add(3*step,-10*dip,4*dip,.2*dip,sway*step,-.06*step)
+  if(p.mode==='stairs')add(2*step,5*s,1.4*c,.16+.04*s,sway*step,-.09*step)
+  if(p.mode==='hips')add(6*s,.9*c,0,0,sway*s,-.16*s)
+  if(p.mode==='circle')add(4*s,1.2*Math.sin(2*phase),4*c,.09*c,sway*s,-.12*s)
+  if(p.mode==='dance')add(4.8*step,2.6*s,2*c,.12*c,.29*step,-.15*Math.sin(phase+stride))
+  if(p.mode==='sit')add(0,-6,0,.045,0,0)
   return goal
 }
 

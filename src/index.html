@@ -13,12 +13,12 @@
 <!-- /site-icons -->
 <title>JiggleLab — Soft Tissue Simulator</title>
 <link rel="canonical" href="https://jigglelab.pages.dev/">
-<meta name="description" content="Explore breast motion and cloth physics in interactive 3D. Switch from walking to running, adjust tissue stiffness and pull the fabric to see how it responds.">
+<meta name="description" content="Simulate breast and glute motion in 3D. Compare a run, jump or squat, adjust soft tissue and clothing, then share your setup or use it offline.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JiggleLab">
 <meta property="og:url" content="https://jigglelab.pages.dev/">
 <meta property="og:title" content="JiggleLab — Real-time Soft Tissue &amp; Cloth Physics">
-<meta property="og:description" content="Explore breast motion and cloth physics in interactive 3D. Switch from walking to running, adjust tissue stiffness and pull the fabric to see how it responds.">
+<meta property="og:description" content="Simulate breast and glute motion in 3D. Compare a run, jump or squat, adjust soft tissue and clothing, then share your setup or use it offline.">
 <meta property="og:image" content="https://jigglelab.pages.dev/social-preview.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1280">
@@ -26,7 +26,7 @@
 <meta property="og:image:alt" content="JiggleLab logo beside a 3D mannequin wearing a teal sports top with a wireframe overlay.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="JiggleLab — Real-time Soft Tissue &amp; Cloth Physics">
-<meta name="twitter:description" content="Explore breast motion and cloth physics in interactive 3D. Switch from walking to running, adjust tissue stiffness and pull the fabric to see how it responds.">
+<meta name="twitter:description" content="Simulate breast and glute motion in 3D. Compare a run, jump or squat, adjust soft tissue and clothing, then share your setup or use it offline.">
 <meta name="twitter:image" content="https://jigglelab.pages.dev/social-preview.jpg">
 <meta name="twitter:image:alt" content="JiggleLab logo beside a 3D mannequin wearing a teal sports top with a wireframe overlay.">
 <style>/*css*/</style>
@@ -35,7 +35,7 @@
 <header>
   <div class="logo"><svg width="35" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round">
   <path d="M3 18Q8 3 18 9T33 8M3 24Q8 9 18 15T33 14M3 30Q8 15 18 21T33 20"/></svg>JiggleLab</div>
-  <span class="tagline">Soft Tissue Simulator</span>
+  <select id="region" aria-label="Simulation area"></select>
   <div class="spacer"></div><div id="live"><i></i><span id="fps">— FPS</span></div>
   <button class="box" id="install" aria-label="Install JiggleLab" title="Install JiggleLab" hidden>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3"/></svg>
@@ -54,6 +54,7 @@
         <button id="surface" class="selected" title="Surface" data-i="sphere"></button>
         <button id="wire" title="Physics mesh" data-i="mesh"></button>
         <button id="heat" title="Stress map" data-i="heat"></button>
+        <button id="paths" title="Motion paths · last second" data-i="paths"></button>
         <button id="vectors" title="Force vectors" data-i="vectors"></button>
       </div>
     </div>
@@ -85,7 +86,7 @@
     <div id="scale" class="glass" hidden>Relative stress<div></div><span>Low</span><span>High</span></div>
     <div id="chart" class="glass">
       <div class="row"><i data-i="chart"></i><select id="metric" aria-label="Chart"><option>Displacement</option><option>Velocity</option><option>Acceleration</option></select><i data-i="down"></i><span class="spacer"></span><button id="expand" title="Expand chart" data-i="expand"></button><button id="hideChart" title="Collapse chart" data-i="minus"></button></div>
-      <canvas id="plot"></canvas>
+      <select id="trace" aria-label="Chart region" hidden><option value="both">Both · butt dashed</option><option value="breasts">Breasts</option><option value="butt">Butt</option></select><canvas id="plot"></canvas>
       <div class="legend"><span>Left</span><span>Right</span><b id="units">mm</b></div>
       <div class="plotAxis" aria-label="Chart axis"><button data-axis="0" title="Left and right">X</button><button data-axis="1" class="selected" title="Up and down">Y</button><button data-axis="2" title="Forward and back">Z</button><output id="span" title="Peak-to-peak range for left and right over the visible interval"></output></div>
     </div>

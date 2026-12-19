@@ -1,3 +1,4 @@
+import {clothNormals} from './clothNormals.js'
 import * as T from 'three'
 import {clamp,projectionAt,widthAt,profileOffset,sectionHeight,padOverlap} from './physics.js'
 
@@ -9,7 +10,7 @@ const profile=[
   [22,15.2,7.7,-1],[23.4,11.6,6.9,-1.1],[25,7.3,5.7,-1],[27,5.6,5.15,-.7],
   [31,5.05,4.95,-.15],[36,5,5,0]
 ]
-function section(y){
+export function section(y){
   let k=1
   while(k<profile.length-1&&profile[k][0]<y)k++
   const a=profile[Math.max(0,k-2)],b=profile[k-1],c=profile[k],d=profile[Math.min(profile.length-1,k+1)]
@@ -18,7 +19,7 @@ function section(y){
 }
 const blend=(a,b,k)=>Math.min(a,b)-Math.max(k-Math.abs(a-b),0)**2/(4*k)
 const gauss=x=>Math.exp(-x*x)
-function base(x,y,z,[w,d,cz]){
+export function base(x,y,z,[w,d,cz]){
   const f=x/w,g=(z-cz)/d
   let body=(Math.sqrt(f*f+g*g)-1)*d
   if(z>0){
@@ -79,7 +80,11 @@ function sculpt(forms){
 
 // Surface nets, one vertex per cell crossed by the implicit boundary.
 const offsets=[0,1,NX,NX+1,S,S+1,S+NX,S+NX+1],steps=[1,NX,S]
-function extract(values){
+export function extract(values,grid){
+  return surfaceNet(values,...(grid||[NX,NY,NZ,X,Y,Z,offsets,steps]))
+}
+function surfaceNet(values,NX,NY,NZ,X,Y,Z,offsets,steps){
+  const S=NX*NY
   const ids=new Int32Array(values.length),vertices=[],faces=[]
   for(let k=0;k<NZ-1;k++)for(let j=0;j<NY-1;j++)for(let i=0;i<NX-1;i++){
     const n=k*S+j*NX+i,inside=values[n]<0
@@ -122,14 +127,14 @@ function extract(values){
 }
 
 // Interpolate displacement, with a smooth transition into the stationary chest wall.
-function bind(rest,body){
+export function bind(rest,body){
   const {r,y,c,h,d,side}=body.form, nodes=body.rest
   const ids=[],influence=[],coeff=[],starts=[0],sigma=Math.max(r*.45,d*.33)
   for(let i=0;i<rest.length;i+=3){
-    const x=rest[i]*side,u=x-c,z=rest[i+2]-7.65+.25*u,v=rest[i+1]-y-profileOffset(body.form,z)
+    const x=rest[i]*side,u=x-c,z=body.form.rear?-rest[i+2]-6:rest[i+2]-7.65+.25*u,v=rest[i+1]-y-profileOffset(body.form,z)
     if(x<=0||z<=-.14*d||Math.abs(u)>r*1.6||Math.abs(v)>h*2)continue
     const g=v/sectionHeight(body.form,z,v>0),a=clamp(g,-1,1)
-    const radius=Math.sqrt(((u-.12*z)/(r*widthAt(a)))**2+g*g+(z/(d*projectionAt(a)))**2)
+    const radius=Math.sqrt(((u-(body.form.rear?0:.12*z))/(r*widthAt(a)))**2+g*g+(z/(d*projectionAt(a)))**2)
     // The cage already accounts for depth. Blend only the attachment margin
     // into the adjacent torso, keeping the upper and lower poles mobile.
     const t=clamp((1.6-radius)/.59,0,1)*clamp((z/d+.14)/.52,0,1)*clamp(x/2.3,0,1)
@@ -227,9 +232,9 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
   const pos=geo.attributes.position,rest=pos.array.slice(),strain=new Float32Array(rest.length/3)
   geo.setAttribute('original',new T.BufferAttribute(rest,3))
   geo.setAttribute('strain',new T.BufferAttribute(strain,1))
-  const normals=normalUpdater(geo,bindings)
+  const normals=bodies[0].form.rear?()=>clothNormals(geo):normalUpdater(geo,bindings)
   bodies.forEach((body,i)=>{body.marker=surfaceMarker(body,bindings[i],rest)})
-  function update(heat,pads=[]){
+  function update(heat,pads=[],deform){
     for(let b=0;b<2;b++){
       const {ids,starts,influence,coeff}=bindings[b],body=bodies[b]
       if(heat)body.measureStress()
@@ -260,6 +265,7 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
         strain[i/3]=s
       }
     }
+    if(deform)deform(pos.array,rest)
     pos.needsUpdate=true
     if(heat)geo.attributes.strain.needsUpdate=true
     normals()

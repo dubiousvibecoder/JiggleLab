@@ -10,11 +10,17 @@ export function controls(studio,canvas,p,state,notice){
  const {root}=studio,pointers=new Map(),latched=[]
  const marker=new T.Mesh(new T.RingGeometry(.95,1,56),new T.MeshBasicMaterial({color:0x64ffe4,side:T.DoubleSide,transparent:true,opacity:.87,depthTest:false}))
  marker.renderOrder=4;marker.visible=false;root.add(marker)
- const rig=makeHand(root)
+ const rig=makeHand(root),second=makeHand(root)
  let handFrame,pads=[],releasing,pull
+ function attach(object,hit){
+   const parent=hit?.lower?studio.pelvis:root
+   if(object.parent!==parent)parent.add(object)
+ }
  function showHand(frame){
    handFrame=frame
-   pads=rig.show(frame)
+   attach(rig.hand,frame)
+   attach(second.hand,frame?.other)
+   pads=rig.show(frame).concat(second.show(frame?.other||null))
  }
  root.add(new T.HemisphereLight(0xffffff,0x7ca5c6,2.1))
  const light=new T.DirectionalLight(0xffffff,1.9);light.position.set(-1,1,1);root.add(light)
@@ -79,15 +85,16 @@ export function controls(studio,canvas,p,state,notice){
    canvas.style.cursor=tool==='orbit'?'grab':tool==='move'?'move':'crosshair'
    document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('selected',b.dataset.tool===tool))
    if(isCloth(tool)){
-     if(!p.cloth&&!(tool==='remove'&&p.pasties)){
+     const worn=(p.region!=='butt'&&p.cloth)||(p.region!=='breasts'&&p.bottom!=='none')
+     if(!worn&&!(tool==='remove'&&p.region!=='butt'&&p.pasties)){
        if(!document.body.classList.contains('compact'))document.getElementById('wardrobe').click()
        else if(document.body.dataset.panel!=='clothes')document.querySelector('#dock [data-panel=clothes]').click()
        notice(tool==='remove'?'Choose clothing or pasties first':'Choose a garment first')
      }else if(tool==='remove'){
-       const id=outfit(p)?.id,hints=['Drag fabric up or down']
+       const id=p.region==='butt'?0:outfit(p)?.id,hints=['Drag fabric up or down']
        if(hasClasp(id))hints.unshift('Slide gold clasp sideways')
        if(hasStraps(id))hints.push('Drag straps down')
-       notice(p.cloth?hints.join(' · '):'Drag either pastie to peel it off')
+       notice(worn?hints.join(' · '):'Drag either pastie to peel it off')
      }
      else notice(tool==='slide'?'Drag to shift fabric · Release to let it slip':'Drag outward · Adjust lift in Clothing · Use Slide (7) to shift fabric')
      return
@@ -112,7 +119,7 @@ export function controls(studio,canvas,p,state,notice){
    canvas.setPointerCapture(e.pointerId)
    if(e.pointerType==='touch'){
      touches.set(e.pointerId,[e.clientX,e.clientY])
-     if(touches.size>1||gesture){
+     if((touches.size>1||gesture)&&!(tool==='hand'&&touches.size===2&&pointers.size===1&&studio.hit(e))){
        gesture=true
        if(removal&&!removal.released)removal.release(true)
        meter.hidden=true;pull=null;showHand(null)
@@ -147,6 +154,7 @@ export function controls(studio,canvas,p,state,notice){
        dragDetail(entry,e)
      }else if(mode==='remove'){
        removal=new TakeOff(hit.point,e.clientY,canvas.clientHeight)
+       removal.lower=!!hit.lower&&!hit.full
        document.getElementById('tip').hidden=true
        dragOff(e.clientY)
        grip={removal,drape:hit.drape}
@@ -155,27 +163,27 @@ export function controls(studio,canvas,p,state,notice){
      hover=null
    }else if(!['move','orbit','camera'].includes(mode)){
      const hit=studio.hit(e)
-     if(!hit||hit.point.z<6){
-       notice('Start on the front of the breast');return
+     if(!hit||(hit.lower?hit.point.z>-5:hit.point.z<6)){
+       notice('Start on the soft tissue');return
      }
-     const side=Math.sign(hit.point.x)||1,b=state.bodies[+(side>0)]
+     const side=Math.sign(hit.point.x)||1,b=(hit.lower?state.lower:state.bodies)[+(side>0)]
      let best=Infinity,index=0
      for(let i=0;i<b.x.length;i+=3){
        if(!b.skin[i]||!b.weight[i])continue
        const dist=hit.point.distanceToSquared(new V().fromArray(b.x,i))
        if(dist<best){best=dist;index=i}
      }
-     if(best>36){notice('Try closer to the center of the breast');return}
+     if(best>36){notice('Try closer to the center of the tissue');return}
      Object.assign(entry,hit,{at:hit.point.clone(),side,anchor:Array.from(b.rest.slice(index,index+3)),offset:new V().fromArray(b.x,index).sub(hit.point)})
    }
    if(mode==='hand'){
-     const b=state.bodies[+(entry.side>0)]
+     const b=(entry.lower?state.lower:state.bodies)[+(entry.side>0)]
      const rotation=new T.Quaternion().setFromUnitVectors(axis,entry.normal)
      const radius=clamp((b.form.r+b.form.h)*.5,5.7,9.5)
      const grips=captureGrip(b,entry.point,rotation,radius)
      Object.assign(entry,{rotation,radius,grips,slide:b.slide.slice(),closure:0})
      releasing=hover=null
-     latched.length=0
+     if(latched.length>=2)latched.shift()
    }
    pointers.set(e.pointerId,entry)
  }
@@ -214,7 +222,7 @@ export function controls(studio,canvas,p,state,notice){
      }
    }else if(a.action)dragDetail(a,e)
    else if(a.mode==='remove')dragOff(e.clientY)
-   else a.at=studio.planePoint(e,a.point)
+   else a.at=studio.planePoint(e,a.point,a.lower)
  }
  function up(e){
    touches.delete(e.pointerId)
@@ -266,11 +274,11 @@ export function controls(studio,canvas,p,state,notice){
    pull=null
    if(removal){
      if(removal.advance(dt)){
-       const complete=removal.goal!==0
+       const complete=removal.goal!==0,lower=removal.lower
        removal=null
        if(complete){
-         const garment=document.getElementById('garment')
-         garment.value=''
+         const garment=document.getElementById(lower?'bottom':'garment')
+         garment.value=lower?'none':''
          garment.dispatchEvent(new Event('input',{bubbles:true}))
          choose(p.pasties?'remove':'orbit')
          notice(p.pasties?'Garment removed · Drag each pastie to peel it off':'Garment removed · Choose another in Clothing')
@@ -291,12 +299,12 @@ export function controls(studio,canvas,p,state,notice){
      if(!pull.removal&&!pull.action){
        const delta=a.at.clone().sub(a.point).clampLength(0,9)
        if(pull.sliding)delta.projectOnPlane(a.normal)
-       else delta.addScaledVector(a.normal,clamp(p.pull+a.depth,0,11)+.3*delta.length())
+       else delta.addScaledVector(a.normal,clamp((a.lower?p.bottomPull:p.pull)+a.depth,0,11)+.3*delta.length())
        delta.clampLength(0,12).multiplyScalar(a.closure).toArray(pull.delta)
      }
      const rotation=new T.Quaternion().setFromUnitVectors(axis,a.normal)
      rotation.multiply(new T.Quaternion().setFromAxisAngle(axis,side*.65))
-     const frame={hand:true,pinch:true,curl:.82+.18*a.closure,pressure:0,side,radius:7.5,
+     const frame={hand:true,lower:a.lower,pinch:true,curl:.82+.18*a.closure,pressure:0,side,radius:7.5,
        rotation:rotation.toArray(),opacity:p.handOpacity/100}
      const fingers=joints(frame)
      const pinch=fingers[0][3].lerp(fingers[4][3],.5).applyQuaternion(rotation)
@@ -307,8 +315,10 @@ export function controls(studio,canvas,p,state,notice){
    }
    marker.visible=!!target&&tool!=='hand'
    if(tool==='hand'&&target){
-     const a=target,side=a.side||Math.sign(a.point.x)||1
-     const body=state.bodies[+(side>0)]
+     const frames=[]
+     for(const a of (all.length?all.slice(-2):[target])){
+     const side=a.side||Math.sign(a.point.x)||1
+     const body=(a.lower?state.lower:state.bodies)[+(side>0)]
      const move=new V()
      if(a.at){
        a.closure=clamp(a.closure+dt*(a===releasing?-7:5),0,1)
@@ -321,13 +331,16 @@ export function controls(studio,canvas,p,state,notice){
      const depth=clamp(((a.depth||0)+p.push)*close,-2.5,1.45)
      const point=a.point.clone().add(move).addScaledVector(a.normal,3.2-1.5*close-.78*pressure-depth)
      const rotation=a.rotation||new T.Quaternion().setFromUnitVectors(axis,a.normal)
-     showHand({hand:true,point:point.toArray(),rotation:rotation.toArray(),curl,pressure,
+     frames.push({hand:true,lower:a.lower,point:point.toArray(),rotation:rotation.toArray(),curl,pressure,
        side,radius:a.radius||7.6,opacity:p.handOpacity/100})
      if(a.grips&&curl>0)list.push(...gripContacts(a.grips,side,move.addScaledVector(a.normal,-depth),curl,pressure))
+     }
+     showHand({...frames[0],other:frames[1]})
      list.push(...pads)
    }else{
      if(handFrame)showHand(null)
      if(target){
+       attach(marker,target)
        marker.position.copy(target.at||target.point);marker.scale.setScalar(isCloth(tool)?1.45:p.radius)
        marker.quaternion.setFromUnitVectors(axis,target.normal)
      }
@@ -340,12 +353,13 @@ export function controls(studio,canvas,p,state,notice){
  }
  function snapshot(){
    if(handFrame)return handFrame
-   if(marker.visible)return {point:marker.position.toArray(),rotation:marker.quaternion.toArray(),radius:p.radius}
+   if(marker.visible)return {lower:marker.parent===studio.pelvis,point:marker.position.toArray(),rotation:marker.quaternion.toArray(),radius:p.radius}
  }
  function replay(data){
    marker.visible=!!data&&!data.hand
    showHand(data?.hand?data:null)
    if(marker.visible){
+     attach(marker,data)
      marker.position.fromArray(data.point);marker.quaternion.fromArray(data.rotation)
      marker.scale.setScalar(data.radius)
    }

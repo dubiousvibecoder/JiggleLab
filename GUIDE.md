@@ -2,9 +2,28 @@
 
 [Overview](README.md) · [Scene controls](#scene-controls) · [Motion measurements](MOTION.md)
 
-JiggleLab is an interactive, real-time simulator for breast motion, soft tissue and clothing. Experiment with gravity, movement, fabric tension and hand contact on a stylized 3D model.
+JiggleLab is an interactive, real-time simulator for breast and glute motion, soft tissue and clothing. Experiment with gravity, movement, fabric tension and hand contact on a stylized 3D model.
 
 Download [JiggleLab.html](./JiggleLab.html) and open it in a browser with WebGL 2. The scene, simulation, styles, icons, fonts and licenses are embedded. The local file runs offline without a server or Node.js.
+
+## Choose a simulation area
+
+Use the selector next to the logo. Switching area resets the running scene and clears the clip. Settings for the hidden region stay available when you switch back.
+
+| Mode | Model | Camera on reset |
+| --- | --- | --- |
+| **Breasts** | Original torso and chest physics | Front three-quarter |
+| **Breasts & Butt** | Neck to knees with both pairs active | Rear three-quarter |
+| **Butt** | Waist to knees with hip physics | Rear |
+
+### Lower body controls
+
+- **Butt geometry** sets overall size from 60% to 150%. Try Side view for projection and sag, then Back for spacing, width and asymmetry. Advanced includes upper and lower fullness, crease definition, pelvic width and thigh volume. The estimated masses appear below the sliders.
+- **Butt tissue** has separate mass, elasticity, viscosity, stiffness, density, extensibility, compression, volume preservation, damping, muscle tone and skin tension. Fat and muscle fractions add up to 100%. Both sides receive the same controls. Each side has its own state, muscle activation and contact response.
+- **Pelvis** sets tilt, rotation and roll relative to the torso. Choose Manual pelvis to adjust angles without a repeating movement. Walk, Run, Stairs and Lunges counter-rotate the pelvis. Try Squats, Hip sway, Hip circles, Dance and Sit. The seat in Sit compresses the lower surface. Gyroscope works in all three areas.
+- **Simulation** offers Ice, Jade, Terracotta and Graphite finishes. If the frame rate drops in an expanded view, the app can reduce pixel density. High mesh resolution and complex outfits increase the workload.
+- **Lower clothing** offers briefs, a thong, shorts, leggings, jeans, a skirt, latex shorts, running shorts and a hip harness. Set color, tension, folds, support, slip rate and pull distance. A dress or bodysuit in combined mode temporarily replaces the lower selection and uses the upper color. Pull, Slide and Take off work on these panels too. Removing either half of a full outfit takes off both panels.
+- **Hand (5)** supports two simultaneous grips on soft tissue. On desktop hold Shift on release to pin the first hand, then start a second grip. On a touchscreen place a finger on each side in Hand mode. Use Esc or × to release. Grab and Press work on the rear surface as well.
 
 ## Hosting and touch controls
 
@@ -95,7 +114,7 @@ To inspect finger impressions, choose Rest and keep playback running. Press 5, g
 
 Motion includes Rest, Walk, Run, Jump and Bend. Speed adjusts movement tempo. The multiplier below the model changes the playback rate of the entire experiment. Additional accelerations in Environment use world axes. Positive Y acceleration increases the downward load.
 
-Combine the mesh, stress map and force arrows or select Surface to clear the overlays. The chart follows one surface point on each side in torso coordinates. Restarting establishes the zero position after settling. Choose displacement, velocity or acceleration. X is lateral, Y vertical and Z forward and back. The readout shows the peak-to-peak range over the visible four seconds for the model's left and right sides.
+Combine the mesh, stress map and force arrows or select Surface to clear the overlays. **Motion paths** draws one second of travel for the visible side of the model. The chart follows one surface marker per side in the torso or pelvis frame. In combined mode, choose either region or both. Solid lines represent the chest and dashed lines represent the hips. The ranges appear in that order. Restarting establishes the zero position after settling. Choose displacement, velocity or acceleration. X is lateral, Y vertical and Z forward and back. The readout shows the peak-to-peak range over the visible four seconds for the model's left and right sides.
 
 For running, try a slower playback rate. The [trajectory report](Trajectories.html) compares recorded model configurations with study data. Change projection or scrub through the stride. The report uses fixed data and is independent of the current settings.
 
@@ -103,21 +122,23 @@ For running, try a slower playback rate. The [trajectory report](Trajectories.ht
 
 To share the current setup, choose **Presets → Copy link**, then paste the link into a message. If automatic copying is blocked, copy the selected address manually. The downloadable HTML creates links to the hosted JiggleLab app.
 
-The part after `#jl=1` contains settings that differ from the defaults. Anyone with the link can read them. Opening the link restores the model parameters, motion mode, clothing, clasp, strap and patch selections. It starts a new simulation with censorship on. Sensor permission, calibration, recordings, camera position, hand contact and momentary cloth deformation are excluded. A gyro link requires the recipient to enable motion. Copy a fresh link after changing settings.
+The part after `#jl=1` contains settings that differ from the defaults. Anyone with the link can read them. Opening the link restores the simulation area, model finish, hip settings, lower clothing, model parameters, motion mode, clothing, clasp, strap and patch selections. It starts a new simulation with censorship on. Sensor permission, calibration, recordings, camera position, hand contact and momentary cloth deformation are excluded. A gyro link requires the recipient to enable motion. Copy a fresh link after changing settings.
 
 - Save named settings in Presets. Browser local storage may become unavailable after moving the file, switching browsers or clearing site data.
 - The red button starts or stops recording. The adjacent button replays the clip. Press it again to return to the live scene. Pause, single-step and camera controls work during replay.
-- The app keeps one clip of up to 30 seconds in memory. Starting a new recording, changing geometry or mesh resolution, loading a preset, resetting settings or closing the page clears the clip. Mesh changes are disabled while recording.
+- The app keeps one clip of up to 30 seconds in memory. Starting a new recording, changing geometry or mesh resolution, loading a preset, resetting settings or closing the page clears the clip. Mesh and area changes are disabled while recording. Clips include the active tissue pairs, leg pose, hand contacts and clothing deformation.
 
 ## Model and limitations
 
-Each side uses a tetrahedral mesh. A fixed-step XPBD solver constrains edge lengths and cell volumes. Rear nodes attach to the chest wall. Node loads account for torso translation and rotation, node position and velocity. The visible surface interpolates node displacements.
+Each side uses a tetrahedral mesh. A fixed-step XPBD solver constrains edge lengths and cell volumes. The fixed nodes attach to the chest wall or pelvis. Hip contact uses paired surface nodes near the midline. Leg flexion blends the thigh surface around a hip joint. The seat uses a local contact plane. Muscle fraction changes the stiffer core, and leg flexion and tone modulate the restoring force. Node loads account for torso translation and rotation, node position and velocity. The visible surface interpolates node displacements.
 
 Bulk motion uses three coupled directions with elastic return and damping. Its influence increases from the base to the front surface. The local XPBD mesh takes the remaining load. See [motion measurements](MOTION.md) for calibration and limitations.
 
 Base mass applies to one side at the reference geometry, density of 1,000 kg/m³ and zero asymmetry. Simulated mass scales with density and the product of three mesh dimensions. Glandular tissue controls the size of the stiffer core. The remainder represents fat. Distributed restoring forces model ligaments with increasing resistance to stretch. Clothing adds support, damping, compression and surface edge resistance.
 
 The hand has a palm and five fingers with three segments each. Squeezing gathers tissue toward the grip. Finger pads press on the volume mesh, with finer impressions resolved on the visible surface. These indentations are not measured separately in the chart. Strong compression may cause intersections. Relative edge strain drives the stress map and the arrows approximate the resulting load. This is a visual simulation without biomechanical validation.
+
+The motion measurements apply to Breasts mode only. Leg movement and glute response are illustrative. The model has no full skeleton or measured glute trajectories. In combined mode the upper and lower clothing panels solve separately, including their own self-contact. Extreme joint angles, rapid pulls and removal can expose clipping. The removal animation uses a guided displacement. The different lower styles use approximate material behavior.
 
 ## Development
 

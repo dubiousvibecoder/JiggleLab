@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {hipSurface,bendLegs} from './hips.js'
+import {lowerClothing} from './lowerCloth.js'
 import {createSculpture} from './sculpt.js'
 import {clamp} from './physics.js'
 import {layers,setTint} from './layers.js'
@@ -6,7 +8,7 @@ import {outfit} from './wardrobe.js'
 import {covered} from './fasteners.js'
 const V=T.Vector3
 const material=new T.ShaderMaterial({
- uniforms:{covered:{value:new T.Vector2()},anatomy:{value:new V()},nippleTint:{value:new V()},areolaTint:{value:new V()},
+ uniforms:{baseTint:{value:new V()},covered:{value:new T.Vector2()},anatomy:{value:new V()},nippleTint:{value:new V()},areolaTint:{value:new V()},
    tint:{value:new V()},heat:{value:0},cloth:{value:0},stiffness:{value:1},hem:{value:-3.6},apex:{value:[new V(),new V()]}},
  vertexShader:`
  attribute vec3 original;
@@ -36,7 +38,7 @@ const material=new T.ShaderMaterial({
  fragmentShader:`
  varying vec3 localP,N,V;
  varying float stress;
- uniform float heat,stiffness;
+ uniform float heat,stiffness;uniform vec3 baseTint;
  uniform vec3 anatomy,nippleTint,areolaTint;
  uniform vec3 apex[2];
  float sq(float a){return a*a;}
@@ -54,7 +56,7 @@ const material=new T.ShaderMaterial({
    float rim=pow(1.-max(0.,dot(n,v)),3.);
    float edge1=pow(max(0.,dot(n,normalize(vec3(-1.,.24,-.4)))),2.);
    float edge2=pow(max(0.,dot(n,normalize(vec3(1.,.32,-.53)))),2.);
-   vec3 base=vec3(.71,.765,.83);
+   vec3 base=baseTint;
    if(heat<.5 && anatomy.z>0.){
       float radius=distance(p,p.x>0.?apex[1]:apex[0]);
       base=mix(base,areolaTint,1.-smoothstep(.84*anatomy.z,anatomy.z,radius));
@@ -91,20 +93,56 @@ function platform(){
 export function studio(canvas,axes){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),root=new T.Group(),camera=new T.PerspectiveCamera(26,1,1,600)
- const base=platform(),clothing=layers(root,material.uniforms)
+ const pelvis=new T.Group(),inversePelvis=new T.Matrix4()
+ root.add(pelvis)
+ const base=platform(),upper=layers(root,material.uniforms),bottom=lowerClothing(pelvis)
+ const clothing={reset(){upper.reset();bottom.reset()},snapshot(live){return {top:upper.snapshot(live),bottom:bottom.snapshot(live)}}}
+ const hips=new T.Mesh(new T.BufferGeometry(),material)
+ const cage=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x64ffe1,transparent:true,opacity:.59,depthTest:false}))
+ cage.renderOrder=1
+ const seatMesh=new T.Mesh(new T.BoxGeometry(49,3,46),new T.MeshStandardMaterial({color:0x305868,roughness:.6}))
+ pelvis.add(hips,cage,seatMesh)
+ hips.visible=cage.visible=seatMesh.visible=false
+ let lower,glutes=[],region='breasts'
+ function crop(){
+   if(region!=='both')return
+   const indices=model.geo.index.array,y=model.geo.attributes.original
+   const kept=[]
+   for(let i=0;i<indices.length;i+=3){
+     if(y.getY(indices[i])>=-15.6||y.getY(indices[i+1])>=-15.6||y.getY(indices[i+2])>=-15.6)kept.push(indices[i],indices[i+1],indices[i+2])
+   }
+   model.geo.setIndex(kept)
+ }
+ function setLower(next,p,surface){
+   bottom.reset()
+   region=p.region;glutes=next
+   mesh.visible=region!=='butt'
+   if(!surface)crop()
+   hips.geometry.dispose()
+   hips.visible=!!next.length
+   lower=next.length?createSculpture(next,surface||hipSurface(p,next)):null
+   if(lower){
+     hips.geometry=lower.geo
+     bindWire(cage,glutes)
+     lower.geo.boundingSphere.radius=105
+   }
+   if(surface)return
+   framing=region==='both'?1.84:region==='butt'?1.13:1
+   center=region==='both'?-23:region==='butt'?-46:0
+ }
  scene.add(root,base)
  const mesh=new T.Mesh(new T.BufferGeometry(),material)
  root.add(mesh)
- const arrows=[0x55e5c7,0xb394ff].map(color=>{
+ const arrows=[0xb394ff,0x55e5c7,0xb394ff,0x55e5c7].map((color,i)=>{
    const arrow=new T.ArrowHelper(new V(0,1,0),new V(),7,color)
-   root.add(arrow);return arrow
+   ;(i<2?root:pelvis).add(arrow);return arrow
  })
  const wire=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x64ffe1,transparent:true,opacity:.59,depthTest:false}))
  wire.renderOrder=1
  root.add(wire)
  let yaw,pitch,distance,model,bodies,framing=1,center=0
  function viewpoint(name){
-   ;[yaw,pitch]=({default:[.32,.115],front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],top:[0,1.54]})[name]
+   ;[yaw,pitch]=({default:[region==='butt'?2.86:region==='both'?2.32:.32,.115],front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],top:[0,1.54]})[name]
    distance=1
    cameraUpdate()
  }
@@ -128,17 +166,18 @@ export function studio(canvas,axes){
      ctx.fillStyle='#13202c';ctx.font='bold 18px Arial';ctx.textAlign='center';ctx.fillText(label,x,y+6)
    }
  }
+ let quality=1
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
-   renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.4:1.65))
+   renderer.setPixelRatio(quality*Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.4:1.65))
    renderer.setSize(w,h,false)
    camera.aspect=w/h;camera.updateProjectionMatrix();cameraUpdate()
  }
  viewpoint('default')
  new ResizeObserver(resize).observe(canvas);resize()
  function rebuild(next,surface){
-   clothing.reset()
+   upper.reset()
    bodies=next;model=createSculpture(bodies,surface)
    bodies.forEach((b,i)=>material.uniforms.apex.value[i].fromArray(b.rest,b.tip))
    // Keep the band below the rest surface, including on low-set, fuller shapes.
@@ -146,6 +185,10 @@ export function studio(canvas,axes){
    for(const b of bodies)for(let i=1;i<b.rest.length;i+=3)hem=Math.min(hem,b.rest[i]-2.35)
    material.uniforms.hem.value=hem
    mesh.geometry.dispose();mesh.geometry=model.geo
+   if(surface)crop()
+   bindWire(wire,bodies)
+ }
+ function bindWire(wire,bodies){
    wire.geometry.dispose();wire.geometry=new T.BufferGeometry()
    const ids=[]
    for(let b=0;b<2;b++){
@@ -155,18 +198,21 @@ export function studio(canvas,axes){
    wire.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(bodies[0].x.length*2),3))
    wire.geometry.setIndex(ids);wire.frustumCulled=false
  }
- function draw(p,display,pads,swing,time,drive,pull,replay,inertia){
-   const item=outfit(p)
+ function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia){
+   const item=mesh.visible?outfit(p):null
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
-   const target=1+.54*range+(item?.skirt ? .29 : 0)
-   const offset=item?.skirt?-6.5:0
+   const descent=lower&&['squat','lunge'].includes(p.mode)?Math.min(1.6,p.amplitude/100):0
+   const target=.12*descent+(lower?(mesh.visible?1.84:1.13):item?.skirt?1.29:1)+.54*range
+   const offset=lower?(mesh.visible?-23:-46)-4*descent:item?.skirt?-6.5:0
    if(Math.abs(framing-target)>.001||Math.abs(center-offset)>.01){
      center+=.18*(offset-center)
      framing+=.18*(target-framing)
-     base.position.y=-22*range+2.5*center
+
      cameraUpdate()
    }
+   base.position.y=lower?-55-22*range-5*descent:-22*range+2.5*center
    const u=material.uniforms
+   u.baseTint.value.fromArray(({jade:[.38,.82,.73],graphite:[.34,.38,.48],clay:[.85,.51,.43]})[p.finish]||[.71,.765,.83])
    u.heat.value=+display.heat;u.cloth.value=item?.id||0;
    if(item)setTint(u.tint.value,p.tint)
    if(p.censor)u.anatomy.value.set(0,0,0)
@@ -177,11 +223,11 @@ export function studio(canvas,axes){
      setTint(u.areolaTint.value,p.areolaTint)
    }
    u.stiffness.value=.9+p.elastic*.024
-   wire.visible=display.wire
+   wire.visible=display.wire&&mesh.visible
    mesh.material.transparent=wire.visible
    for(let i=0;i<2;i++){
      const {tip,x,force}=bodies[i],arrow=arrows[i]
-     arrow.visible=display.vectors
+     arrow.visible=display.vectors&&mesh.visible
      if(arrow.visible){
        arrow.position.fromArray(x,tip);arrow.position.z+=1.7
        const v=new V(...force)
@@ -193,9 +239,62 @@ export function studio(canvas,axes){
        attr.array.set(x,i*x.length);attr.needsUpdate=true
      }
    }
-   model.update(display.heat,pads)
-   clothing.update(model.geo,item,p,swing,time,drive,pull,replay,inertia)
+   if(mesh.visible)model.update(display.heat,pads)
+   upper.update(model.geo,item,mesh.visible?p:{...p,pasties:''},swing,time,drive,pull?.removal?.lower?null:pull,replay?.top,inertia)
+   cage.visible=!!lower&&display.wire
+   if(cage.visible){
+     const attr=cage.geometry.attributes.position
+     glutes.forEach((b,i)=>attr.array.set(b.x,i*b.x.length))
+     attr.needsUpdate=true
+   }
+   seatMesh.visible=!!lower&&!!seat
+   if(seat)seatMesh.position.y=seat-1.5
+   for(let i=0;i<2;i++){
+     const arrow=arrows[i+2]
+     arrow.visible=!!lower&&display.vectors
+     if(arrow.visible){
+       const b=glutes[i],v=new V(...b.force)
+       arrow.position.copy(b.marker());arrow.position.z-=1.6
+       arrow.setLength(clamp(v.length()*1.6,2,14),1.5,.9)
+       arrow.setDirection(v.normalize())
+     }
+   }
+   if(lower){
+     lower.geo.attributes.position.array.set(lower.geo.attributes.original.array)
+     const inverse=mesh.visible?inversePelvis.copy(pelvis.matrix).invert().elements:null
+     lower.update(display.heat,pads,(pos,rest)=>bendLegs(pos,rest,legs,seat,inverse))
+     bottom.update(lower.geo,p,time,hipInertia?.drive||drive,pull,replay?.bottom,hipInertia,display.heat)
+   }
    renderer.render(scene,camera)
+ }
+ // Plot a rolling second of torso-relative surface displacement in 3D.
+ const trails=arrows.map((_,i)=>{
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.BufferAttribute(new Float32Array(3*241),3))
+   const trail=new T.Line(geo,new T.LineBasicMaterial({color:i%2?0x55e5c7:0xb394ff,transparent:true,depthTest:false}))
+   trail.renderOrder=2;trail.frustumCulled=false;(i<2?root:pelvis).add(trail)
+   return trail
+ })
+ function paths(enabled,series,last,now){
+   trails.forEach((trail,i)=>{
+     const b=i<2?bodies[i]:glutes[i-2]
+     trail.visible=enabled&&!!b&&(i>=2||mesh.visible)
+     if(trail.visible){
+       const local=trail.parent.worldToLocal(camera.position.clone())
+       trail.visible=i<2?local.z>-14:local.z<14
+     }
+     if(!trail.visible)return
+     const pos=trail.geometry.attributes.position,origin=b.baseline
+     let n=0
+     for(let j=last;j>=0&&n<pos.count;j--){
+       const sample=series[j].sample??series[j]
+       if(sample.t<now-1)break
+       const v=sample[i<2?'data':'hip']?.[0]?.[i%2]
+       if(v)pos.setXYZ(n++,origin.x+v[0]*.1,origin.y+v[1]*.1,origin.z+v[2]*.1)
+     }
+     trail.geometry.setDrawRange(0,n)
+     pos.needsUpdate=true
+   })
  }
  const ray=new T.Raycaster()
  function pick(e){
@@ -205,21 +304,22 @@ export function studio(canvas,axes){
  }
  function hit(e,fabric=false,details){
    const r=pick(e)
-   const result=r.intersectObject(mesh)[0]
+   const result=r.intersectObjects([mesh,hips].filter(m=>m.visible),false)[0]
    if(fabric){
-     const cloth=clothing.pick(r,details)
+     const cloth=[upper.pick(r,details),bottom.pick(r)].filter(Boolean).sort((a,b)=>a.distance-b.distance)[0]
      if(cloth&&(!result||cloth.distance<=result.distance+.05))return cloth
      return
    }
    if(!result)return
-   const point=root.worldToLocal(result.point),normal=result.normal.normalize()
-   return {point,normal}
+   const point=(result.object===hips?pelvis:root).worldToLocal(result.point),normal=result.normal.normalize()
+   return {point,normal,lower:result.object===hips}
  }
- function planePoint(e,origin){
-   const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),root.localToWorld(origin.clone()))
-   return root.worldToLocal(pick(e).ray.intersectPlane(plane,new V()))
+ function planePoint(e,origin,lower=false){
+   const frame=lower?pelvis:root
+   const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),frame.localToWorld(origin.clone()))
+   return frame.worldToLocal(pick(e).ray.intersectPlane(plane,new V()))
  }
- return {root,mesh,clothing,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
+ return {root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
    rotate(dx,dy){yaw-=dx*.009;pitch=clamp(pitch+dy*.009,-1.54,1.54);cameraUpdate()},
    zoom(d){distance=clamp(distance*Math.exp(.001*d),.43,1.75);cameraUpdate()}}
 }

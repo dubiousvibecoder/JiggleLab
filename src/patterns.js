@@ -69,12 +69,20 @@ export function patchShape(name,size,apex){
 
 // Clip triangles on the zero contour, welding shared intersections. Each
 // generated vertex retains its two skin indices and interpolation weight.
-export function cutSurface(source,field){
+export function cutSurface(source,field,spacing=0){
   const p=source.attributes.original.array,faces=source.index.array
   const sign=new Float32Array(p.length/3),map=new Int32Array(sign.length).fill(-1)
   const coords=[],from=[],to=[],mixes=[],edge=[],triangles=[],crossings=new Map()
   for(let i=0;i<sign.length;i++)sign[i]=field(p[3*i],p[3*i+1],p[3*i+2])
+  // Merge interior samples of broad panels while keeping the exact cut
+  // boundary and the original skin attachments on the retained vertices.
+  const clusters=new Map()
   function add(i,j,t){
+    if(spacing&&i===j&&sign[i]>.65){
+      const key=Math.round(p[3*i]/spacing)*65536+Math.round(p[3*i+1]/spacing)*256+Math.round(p[3*i+2]/spacing)
+      if(clusters.has(key))return clusters.get(key)
+      clusters.set(key,from.length)
+    }
     const id=from.length
     from.push(3*i);to.push(3*j);mixes.push(t);edge.push(i===j?sign[i]:0)
     for(let q=0;q<3;q++)coords.push(mix(p[3*i+q],p[3*j+q],t))
@@ -100,6 +108,15 @@ export function cutSurface(source,field){
     for(let k=2;k<poly.length;k++)triangles.push(poly[0],poly[k-1],poly[k])
   }
   const geo=new T.BufferGeometry()
+  if(spacing){
+    let n=0
+    for(let i=0;i<triangles.length;i+=3){
+      const a=triangles[i],b=triangles[i+1],c=triangles[i+2]
+      if(a===b||b===c||a===c)continue
+      triangles[n++]=a;triangles[n++]=b;triangles[n++]=c
+    }
+    triangles.length=n
+  }
   geo.setIndex(triangles)
   geo.setAttribute('original',new T.Float32BufferAttribute(coords,3))
   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))

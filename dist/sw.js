@@ -1,5 +1,5 @@
 const prefix='jigglelab:'+self.registration.scope+':'
-const version=prefix+'441e4095ac3e1d69'
+const version=prefix+'cb85c7cfe517b1c2'
 const urls=["./","apple-touch-icon.png","favicon.ico","favicon.svg","icon-192.png","icon-512.png","maskable-512.png","site.webmanifest"].map(path=>new URL(path,self.registration.scope).href)
 const home=urls[0]
 
@@ -32,6 +32,7 @@ self.addEventListener('fetch',event=>{
   if(request.method!=='GET')return
   const url=new URL(request.url)
   url.search=''
+  url.hash=''
   const entry=request.mode==='navigate' && (url.href===home||url.href===home+'index.html')
   if(!entry&&!urls.includes(url.href))return
   event.respondWith((async()=>{

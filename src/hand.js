@@ -84,7 +84,7 @@ export function makeHand(root){
     })
     return pads
   }
-  return {show}
+  return {show,hand}
 }
 
 // Bind five patches of skin to the closing hand. Keep the original material

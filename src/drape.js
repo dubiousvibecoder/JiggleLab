@@ -82,11 +82,11 @@ function project(x,edges,stiffness,scale,stress,invMass){
 }
 
 export class Drape {
-  constructor(layer,item,skirt=false){
+  constructor(layer,item,skirt=false,spacing){
     this.layer=layer
     this.skirt=skirt
     this.id=item.id
-    this.spacing=skirt?1.95:1.48
+    this.spacing=spacing??(skirt?1.95:1.48)
     this.closed=lattice(layer.geo,this.spacing,hasClasp(item.id))
     Object.assign(this,this.closed)
     this.fit=0
@@ -281,7 +281,7 @@ export class Drape {
       for(let j=0;j<3;j++){
         const i=a+j
         let force=drive[j]
-        if((loose||panel)&&accel){
+        if((loose||panel||this.contact.lower)&&accel){
           force-=accel[j]*px+accel[3+j]*py+accel[6+j]*pz
           force-=2*(rate[j]*vx+rate[3+j]*vy+rate[6+j]*vz)
         }
@@ -373,7 +373,7 @@ export class Drape {
     const pos=geo.attributes.position.array
     const tension=geo.attributes.tension.array
     const slack=this.slack*p.folds*.01*(1-.74*p.taut*.01)
-    const thickness=this.skirt ? .03 : this.rigid ? .29 : .2
+    const thickness=this.skirt ? .03 : this.contact.lower ? .36 : this.rigid ? .29 : .2
     for(let i=0;i<pos.length;i+=3){
       const k=i/3
       let u=0,v=0,w=0,s=0
@@ -383,7 +383,11 @@ export class Drape {
       }
       const ease=slack*clamp(1-2.5*s,0,1)
       const fold=ease*this.fold[k]
-      const gap=thickness+fold
+      // Preserve clearance at the actual attachment between samples of
+      // the coarse cloth lattice. A shifted panel uses live contacts instead.
+      const aligned=this.contact.lower&&!this.skirt&&!this.stick[this.owner[k]]
+      const inward=aligned?Math.min(0,u*n[i]+v*n[i+1]+w*n[i+2]):0
+      const gap=thickness+fold-inward
       pos[i]=base[i]+u+n[i]*gap
       pos[i+1]=base[i+1]+v+n[i+1]*gap
       pos[i+2]=base[i+2]+w+n[i+2]*gap
@@ -399,7 +403,7 @@ export class Drape {
     // Once the garment wraps the outer clearance surface, its original
     // skin contacts are obsolete and can pull it into the wrong fold.
     if(!removal||Math.abs(removal.amount)<.1){
-      for(let i=0;i<pos.length;i+=3)this.contact.project(pos,i,.21,this.surfaceContact)
+      for(let i=0;i<pos.length;i+=3)this.contact.project(pos,i,this.contact.lower ? .36 : .21,this.surfaceContact)
     }
   }
   pack(){
