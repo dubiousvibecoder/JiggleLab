@@ -18,7 +18,7 @@ Use the selector next to the logo. Switching area resets the running scene and c
 
 ### Lower body controls
 
-- **Butt geometry** sets overall size from 60% to 150%. Try Side view for projection and sag, then Back for spacing, width and asymmetry. Advanced includes upper and lower fullness, crease definition, pelvic width and thigh volume. The estimated masses appear below the sliders.
+- **Butt geometry** sets overall size from 60% to 150%. The Brazilian default uses 126% size, 109% projection, 106% width and roundness, and 18% sag. Choose **Presets → Classic · walk** to restore the original shape. Presets that saved explicit dimensions retain them. Older links that omitted default fields now use the new values. Try Side view for projection and sag, then Back for spacing, width and asymmetry. Advanced includes upper and lower fullness, crease definition, pelvic width and thigh volume. The estimated masses appear below the sliders.
 - **Butt tissue** has separate mass, elasticity, viscosity, stiffness, density, extensibility, compression, volume preservation, damping, muscle tone and skin tension. Fat and muscle fractions add up to 100%. Both sides receive the same controls. Each side has its own state, muscle activation and contact response.
 - **Pelvis** sets tilt, rotation and roll relative to the torso. Choose Manual pelvis to adjust angles without a repeating movement. Walk, Run, Stairs and Lunges counter-rotate the pelvis. Try Squats, Hip sway, Hip circles, Dance and Sit. The seat in Sit compresses the lower surface. Gyroscope works in all three areas.
 - **Simulation** offers Ice, Jade, Terracotta and Graphite finishes. If the frame rate drops in an expanded view, the app can reduce pixel density. High mesh resolution and complex outfits increase the workload.
@@ -138,7 +138,7 @@ Base mass applies to one side at the reference geometry, density of 1,000 kg/m³
 
 The hand has a palm and five fingers with three segments each. Squeezing gathers tissue toward the grip. Finger pads press on the volume mesh, with finer impressions resolved on the visible surface. These indentations are not measured separately in the chart. Strong compression may cause intersections. Relative edge strain drives the stress map and the arrows approximate the resulting load. This is a visual simulation without biomechanical validation.
 
-The motion measurements apply to Breasts mode only. Leg movement and glute response are illustrative. The model has no full skeleton or measured glute trajectories. In combined mode the upper and lower clothing panels solve separately, including their own self-contact. Extreme joint angles, rapid pulls and removal can expose clipping. The removal animation uses a guided displacement. The different lower styles use approximate material behavior.
+The [hip measurements](MOTION.md#hip-motion) cover walking excursion and hip angles. The gait model uses phased leg swing, pelvic rotation and a load pulse at each footfall. During squats the thighs turn out, the pelvis rolls back near the bottom and extension increases muscle recruitment. There is no full skeleton, ground reaction solver or measured 3D glute trajectory for running or squats. In combined mode the upper and lower clothing panels solve separately, including their own self-contact. Extreme joint angles, rapid pulls and removal can expose clipping. The removal animation uses a guided displacement. The different lower styles use approximate material behavior.
 
 ## Development
 

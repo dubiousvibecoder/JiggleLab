@@ -147,12 +147,12 @@ export class Tissue {
       }
     }
     const compliance=stiff/1.42*(.65+.35*p.ligament/52)
-    const damping=(this.form.rear?12:5)+p.viscosity*.18+p.drag*.055+support*14
+    const damping=(this.form.rear?20+11*p.activation:5)+p.viscosity*.18+p.drag*.055+support*14
     const rear=this.form.rear
-    const k=rear?[325,565,418]:[105,183,123],limits=rear?[.26*r,.36*h,.24*d]:[.48*r,.62*h,.3*d]
+    const k=rear?[820,1480,1340]:[105,183,123],limits=rear?[.26*r,.36*h,.24*d]:[.48*r,.62*h,.3*d]
     // Oblique support converts vertical stretch and recovery into a lateral
     // restoring load, so radial movement can peak before vertical movement.
-    const radial=rear?32*compliance*s[1]+.8*v[1]:80*compliance*s[1]+2*v[1]
+    const radial=rear?54*compliance*s[1]+1.2*v[1]:80*compliance*s[1]+2*v[1]
     const load=[drive[0]-side*radial,drive[1]+.13*side*drive[0]+.13*drive[2],drive[2]+(rear?-.12:.18)*drive[1]]
     for(let q=0;q<3;q++){
       const stretch=s[q]/limits[q]
@@ -183,12 +183,25 @@ export class Tissue {
     const dt2=dt*dt
     const {offset,offsetSpeed,slide,mobility}=this
     const collective=this.advanceSlide(dt,p,rotation,stiff,support)
+    // Hip flexion stretches the posterior envelope over the femur.
+    // A reciprocal depth scale redistributes bulk into width and length.
+    // The attachment stays fixed and the material solver handles local strain.
+    const widen=form.rear ? .072*p.stretchHip:0
+    const lengthen=form.rear ? .095*p.stretchHip-.032*p.activation:0
+    const retract=1-1/((1+widen)*(1+lengthen))
     prev.set(x)
     for(let a=0;a<x.length;a+=3)for(let q=0;q<3;q++){
       const i=a+q
       x[i]-=offset[i]
       vel[i]-=offsetSpeed[i]
-      const next=mobility[a]*slide[q]
+      let shift=0
+      if(form.rear){
+        const dy=rest[a+1]-form.y
+        if(q===0)shift=widen*(rest[a]-form.side*form.c*.46)
+        if(q===1)shift=dy*lengthen-.4*p.flex-.46*p.stretchHip+.32*p.activation
+        if(q===2)shift=(-rest[a+2]-6)*retract-.28*p.activation
+      }
+      const next=mobility[a]*(slide[q]+shift)
       offsetSpeed[i]=(next-offset[i])/dt
       offset[i]=next
     }
@@ -200,11 +213,11 @@ export class Tissue {
       const ligament=p.ligament*clamp(.61+1.08*(rest[a+1]-form.y)/form.h,.06,1.8)
       const tension=Math.max(0,(rest[a+1]-x[a+1])/form.h-.28)
       const localSupport=coverage?support*coverage[a]:support
-      const spring=stiff*(60+ligament*4.8+localSupport*1200+1400*tension*tension)
+      const spring=stiff*((form.rear?245:60)+ligament*4.8+localSupport*1200+1400*tension*tension)
       const rx=x[a],ry=x[a+1],rz=x[a+2]
       for(let q=0;q<3;q++){
         const i=a+q
-        const bias=form.rear?depth*(q===1?p.activation*1.4-.9*p.flex:q===2?1.3*localSupport-.85*p.activation:0):(q===2?-p.compression*.021:q===1?1.05:0)*Math.min(1,localSupport)*depth
+        const bias=form.rear?depth*(q===1?p.activation*.68-.35*p.flex:q===2?1.3*localSupport-.4*p.activation:0):(q===2?-p.compression*.021:q===1?1.05:0)*Math.min(1,localSupport)*depth
         const delta=x[i]-rest[i]
         let drive=acc[q]
         if(rotation){

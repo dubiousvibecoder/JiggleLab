@@ -198,19 +198,19 @@ export function studio(canvas,axes){
    wire.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(bodies[0].x.length*2),3))
    wire.geometry.setIndex(ids);wire.frustumCulled=false
  }
- function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia){
+ function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia,spread){
    const item=mesh.visible?outfit(p):null
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
    const descent=lower&&['squat','lunge'].includes(p.mode)?Math.min(1.6,p.amplitude/100):0
-   const target=.12*descent+(lower?(mesh.visible?1.84:1.13):item?.skirt?1.29:1)+.54*range
-   const offset=lower?(mesh.visible?-23:-46)-4*descent:item?.skirt?-6.5:0
+   const target=(p.mode==='squat' ? .23 : .12)*descent+(lower?(mesh.visible?1.84:1.13):item?.skirt?1.29:1)+.54*range
+   const offset=lower?(mesh.visible?-23:-46)-(p.mode==='squat'?10:4)*descent:item?.skirt?-6.5:0
    if(Math.abs(framing-target)>.001||Math.abs(center-offset)>.01){
      center+=.18*(offset-center)
      framing+=.18*(target-framing)
 
      cameraUpdate()
    }
-   base.position.y=lower?-55-22*range-5*descent:-22*range+2.5*center
+   base.position.y=lower?-55-22*range-12*descent:-22*range+2.5*center
    const u=material.uniforms
    u.baseTint.value.fromArray(({jade:[.38,.82,.73],graphite:[.34,.38,.48],clay:[.85,.51,.43]})[p.finish]||[.71,.765,.83])
    u.heat.value=+display.heat;u.cloth.value=item?.id||0;
@@ -262,7 +262,7 @@ export function studio(canvas,axes){
    if(lower){
      lower.geo.attributes.position.array.set(lower.geo.attributes.original.array)
      const inverse=mesh.visible?inversePelvis.copy(pelvis.matrix).invert().elements:null
-     lower.update(display.heat,pads,(pos,rest)=>bendLegs(pos,rest,legs,seat,inverse))
+     lower.update(display.heat,pads,(pos,rest)=>bendLegs(pos,rest,legs,seat,inverse,spread))
      bottom.update(lower.geo,p,time,hipInertia?.drive||drive,pull,replay?.bottom,hipInertia,display.heat)
    }
    renderer.render(scene,camera)

@@ -1,5 +1,29 @@
 # JiggleLab motion measurements
 
+## Hip motion
+
+![Walking from behind, running from a rear angle and squatting in profile](docs/media/hip-motion.gif)
+
+The preview uses sportswear and the Brazilian profile. The table uses the **unclothed model** to isolate the tissue response. Run `node tools/measure-hips.mjs` for the current numbers. The earlier column uses the default geometry and solver from commit `ef28cc2`. Both the shape and the dynamics changed.
+
+| Measurement | Earlier | Brazilian default | Published comparison |
+| --- | ---: | ---: | ---: |
+| Walk · lateral travel relative to waist, 12 Hz | 29.2 mm | 10.5 mm | 10.8 mm |
+| Walk · vertical travel relative to waist, 12 Hz | 20.2 mm | 17.4 mm | 17.3 mm |
+| Walk · peak hip flexion | 17.2° | 29.7° | 29.6° |
+| Run · maximum extension | 21.9° | 6.6° | about 7° |
+| Squat · peak hip flexion | 58.8° | 102.1° | 102.4° |
+| Squat · maximum anterior tilt | 19.4° | 10.6° | 10.7° |
+| Squat · maximum posterior tilt | 0° | 10.7° | 10.8° |
+
+The test uses a 120 Hz solver with 100% amplitude and speed. It discards four cycles and samples the fifth. A stride is two footfalls. Walk uses a 1.06 s stride for the paper comparison, run uses 2.6 steps/s and squat uses 0.45 repetitions/s. The UI starts at 1.7 steps/s for walking.
+
+- **Walk.** [The walking study](https://www.jstage.jst.go.jp/article/fiber1944/41/1/41_1_T43/_pdf/-char/en) filmed 15 participants in close-fitting garments from behind. We subtract a posterior waist point from each surface marker and average peak-to-peak ranges across sides and all ten sampling offsets at 12 Hz. At full solver rate the new excursions are 10.7 and 18.0 mm. The in-app graph uses the moving pelvis frame and therefore shows smaller values. The line connecting the markers still rotates less than reported, about 6° peak to peak versus 13.8° in section 3.6. Marker spacing and body proportions differ.
+- **Run.** [Figure 5 of A Little Bit Faster](https://pure.roehampton.ac.uk/ws/files/860085/A_little_bit_faster_Lower_extremity_joint_kinematics_and_kinetics_as_recreational_runners_achieve_faster_speeds.pdf#page=5) informed the hip angle curve near 3 m/s. The model peaks around 40° flexion in early stance and 48° in swing. The gait clock places contact at 34% of the internal cycle for one leg and half a cycle later for the other. The load peak follows contact by about 4% of a cycle. [Intramuscular EMG measurements](https://pubmed.ncbi.nlm.nih.gov/32563058/) support the stance-phase emphasis. The load curve is a control signal, not a recorded EMG trace. Cadence does not determine an exact treadmill speed.
+- **Squat.** [Radiographic measurements of six participants](https://pubmed.ncbi.nlm.nih.gov/25506056/) informed the walking and squat angles. Hip flexion peaks on either side of the deepest position as the pelvis rolls back. Angle extrema are tuning targets, not a fit to the full time history. A reciprocal depth scale approximates bulk redistribution during flexion. Local mesh constraints and the leg blend can change the final volume.
+
+These are tuning targets. No independent 3D soft-tissue data were available for the running or squat comparisons. Garment support, surface landmarks, camera projection and participant differences limit the comparison. The remaining sections concern the original chest simulator.
+
 ## Conditions
 
 After installing dependencies, run `node tools/measure.mjs`. To inspect the motion in the browser, reset settings, select a movement and wait at least six seconds. Switch axes with X, Y and Z below the chart. For a supported comparison, select the sports bra and wait for a steady cycle again.

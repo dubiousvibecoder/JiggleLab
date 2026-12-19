@@ -27,6 +27,8 @@ Open the demo in a **WebGL 2** browser on desktop or mobile. No account is requi
 | **Breasts & Butt** | [Run with a sports top and shorts](https://jigglelab.pages.dev/#jl=1&region=both&mode=run&freq=2.5&cloth=true&bottom=sport) | Compare solid chest curves and dashed hip curves on the same scale. |
 | **Butt** | [Squats in leggings](https://jigglelab.pages.dev/#jl=1&region=butt&mode=squat&freq=0.45&bottom=leggings) | Start from behind. Switch to Side to inspect hip flexion and the shape under load. |
 
+The **Brazilian** profile is the default for both hip views. Choose **Presets → Classic · walk** for the original proportions. [Watch walking, running and squatting side by side](docs/media/hip-motion.gif).
+
 Select **Motion paths** for the last second of travel. The chart covers four seconds. Try **Sit** to see the seat limit downward motion, then switch to **Manual pelvis** and change the tilt.
 
 ### Move your phone or share a setup
@@ -116,7 +118,7 @@ flowchart LR
 
 ## What the measurements mean
 
-The numbers below cover the original **Breasts** mode only. The hip model, leg motion and seating contact are procedural visual approximations without motion-capture calibration.
+For the [hip motion comparison](MOTION.md#hip-motion), we checked rear-view walking excursions, running hip angles and squat depth against published measurements. The table below covers **Breasts** mode only.
 
 The [calibration notes](MOTION.md) compare model trajectories with published measurements. The table shows root mean square 3D position error after aligning each stride in time. Lower values indicate a closer fit.
 

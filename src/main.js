@@ -1,4 +1,4 @@
-import {lowerOutfit,hipBodies,hipParameters,contactHips,advanceLegs} from './hips.js'
+import {newHipDrive,positionRig,lowerOutfit,hipBodies,hipParameters,contactHips,advanceLegs} from './hips.js'
 import {initial,hipShape} from './settings.js'
 import {ui,icon,notice,plot,$} from './ui.js'
 import {studio} from './studio.js'
@@ -18,7 +18,7 @@ let frames=[],samples=[],savedLive,resumeFabric,index=0,recordTime=0
 const pose=new Float64Array(6),poseV=pose.slice()
 const torsoFrame=new TorsoFrame(),hipFrame=new TorsoFrame()
 let hipInertia
-const legs=[0,0]
+const legs=[0,0],hipDrive=newHipDrive()
 let seat=0,lowerDirty=0,region
 let drive=[0,-981,0],clothInertia
 const swing=[0,0],swingRate=[0,0]
@@ -28,30 +28,13 @@ function motion(dt){
  const target=p.mode==='gyro'?phone.drivePose(controller.pose,dt,p,performance.now()):controller.pose
  advancePose(phase,p,target,dt,pose,poseV,transition)
  if(state.lower.length){
-   advanceLegs(legs,p,phase,dt)
+   advanceLegs(legs,p,phase,dt,hipDrive)
    seat=p.mode==='sit'?-46.6-45*Math.max(0,1-((legs[0]+legs[1])/2.94)**3):0
  }
  setPose(pose,controller.turn.advance(dt))
 }
 function setPose(a,turn=controller.turn.current,prefs=p){
- root.position.fromArray(a)
- const k=state.lower.length?Math.PI/180:0
- root.rotation.set(a[3],a[4],a[5],'YXZ')
- root.quaternion.premultiply(turn)
- if(k){
-   // Rotate around the pelvis so the hip joints stay centered in the rear view.
-   const pelvis=scene.pelvis
-   // During a stride the two girdles counter-rotate. Manual adjustments
-   // operate on the pelvis alone, independently of model and camera turns.
-   const gait=['walk','run','stairs','lunge'].includes(prefs.mode)
-   const yaw=gait?-1.36*a[4]:0,roll=gait?-1.32*a[5]:0
-   pelvis.rotation.set(prefs.tilt*k,prefs.hipTurn*k+yaw,prefs.hipRoll*k+roll,'YXZ')
-   const r=pelvis.matrix.makeRotationFromQuaternion(pelvis.quaternion).elements
-   pelvis.position.set(34*r[4],34*(r[5]-1),34*r[6])
-   const m=root.matrix.makeRotationFromQuaternion(root.quaternion).elements
-   root.position.x+=36*m[4];root.position.y+=36*(m[5]-1);root.position.z+=36*m[6]
- }
- root.updateMatrixWorld()
+ positionRig(root,scene.pelvis,a,turn,prefs,hipDrive)
 }
 function tick(dt,contacts){
  motion(dt)
@@ -84,7 +67,7 @@ function tick(dt,contacts){
  }
  if(region!=='butt')state.bodies.forEach((body,b)=>simulate(body,b,data,p,false))
  if(state.lower.length){
-   state.lower.forEach((body,b)=>simulate(body,b,hip,hipParameters(p,legs[b],seat),true))
+   state.lower.forEach((body,b)=>simulate(body,b,hip,hipParameters(p,legs[b],seat,hipDrive,b),true))
    contactHips(state.lower)
  }
  time+=dt
@@ -92,7 +75,7 @@ function tick(dt,contacts){
  if(samples.length>1100)samples.splice(0,100)
 }
 function snapshot(){
- return {time,legs:legs.slice(),seat,bottom:p.bottom,bottomTint:p.bottomTint,bottomFolds:p.bottomFolds,bottomTight:p.bottomTight,
+ return {time,hipDrive:{...hipDrive,load:hipDrive.load.slice()},legs:legs.slice(),seat,bottom:p.bottom,bottomTint:p.bottomTint,bottomFolds:p.bottomFolds,bottomTight:p.bottomTight,
    tilt:p.tilt,hipTurn:p.hipTurn,hipRoll:p.hipRoll,finish:p.finish,swing:swing.slice(),pose:pose.slice(),turn:controller.turn.current.clone(),contact:controller.snapshot(),
    bodies:[...state.bodies,...state.lower].map(b=>({x:Float32Array.from(b.x),force:b.force})),sample:samples.at(-1),
    fit:p.fit,peeled:p.peeled,action:controller.pull?.action?{...controller.pull.action}:null,
@@ -101,7 +84,7 @@ function snapshot(){
    taut:p.taut,folds:p.folds,elastic:p.elastic,mode:p.mode,freq:p.freq,speed:p.speed,amplitude:p.amplitude}
 }
 function showFrame(f){
- time=f.time;legs.splice(0,2,...f.legs);seat=f.seat;setPose(f.pose,f.turn,f)
+ time=f.time;Object.assign(hipDrive,f.hipDrive,{load:f.hipDrive.load.slice()});legs.splice(0,2,...f.legs);seat=f.seat;setPose(f.pose,f.turn,f)
  ;[...state.bodies,...state.lower].forEach((b,i)=>{b.x.set(f.bodies[i].x);b.force=f.bodies[i].force})
 }
 function pause(value){
@@ -128,7 +111,7 @@ function reset(keepMotion=false){
  scene.clothing.reset()
  controller.clear()
  if(!keepMotion){
-   legs.fill(0);seat=0
+   Object.assign(hipDrive,newHipDrive());legs.fill(0);seat=0
    controller.pose.fill(0)
    controller.turn.reset()
    pose.fill(0);poseV.fill(0);setPose(pose)
@@ -309,7 +292,7 @@ function frame(now){
  if(state.replay)controller.replay(frames[index].contact)
  const current=state.replay?{...p,...frames[index],censor:p.censor||frames[index].censor}:p
  scene.paths(display.paths,state.replay?frames:samples,state.replay?index:samples.length-1,time)
- scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric,clothInertia,current.legs||legs,current.seat??seat,hipInertia)
+ scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric,clothInertia,current.legs||legs,current.seat??seat,hipInertia,hipDrive.spread)
  resumeFabric=null
  if(frames.length&&!state.replay&&frames.at(-1).fabric===undefined){
    const fabric=scene.clothing.snapshot()

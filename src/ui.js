@@ -189,7 +189,7 @@ export function ui(p,change,apply,phone){
    if(!modal.open)modal.showModal()
  }
  $('help').onclick=()=>{
-   article.innerHTML=`<p><strong>Simulation area</strong> · Use the header to choose Breasts, Breasts &amp; Butt or Butt. The last option opens from behind. Use Pelvis for manual angles, Butt geometry for shape, and Butt tissue for material controls. Both sides share settings but respond separately.</p>
+   article.innerHTML=`<p><strong>Simulation area</strong> · Use the header to choose Breasts, Breasts &amp; Butt or Butt. The last option opens from behind. Use Pelvis for manual angles, Butt geometry for shape, and Butt tissue for material controls. Both sides share settings but respond separately. The Brazilian shape is the default. Choose Classic · walk under Presets for the previous shape.</p>
    <p><strong>View</strong> · Right-drag to orbit and scroll to zoom. Press F to reset the camera. When paused or replaying, dragging with the rotate tool also moves the camera.</p>
    <p><strong>Model</strong> · Rotate the model (1) or move the torso (2). With Move selected, hold Shift to rotate or scroll to adjust depth. Press R to restart.</p>
    <p><strong>Touch</strong> · Drag with one finger to use a tool. Orbit with two fingers or pinch to zoom. Tap the pin before a grab to hold it. Tap × to release.</p>
