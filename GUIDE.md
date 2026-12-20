@@ -1,6 +1,6 @@
 # JiggleLab user guide
 
-[Overview](README.md) · [Scene controls](#scene-controls) · [Motion measurements](MOTION.md)
+[Overview](README.md) · [Pose studio](#pose-studio) · [Compare and export](#compare-and-export) · [Scene controls](#scene-controls) · [Motion measurements](MOTION.md)
 
 JiggleLab is an interactive, real-time simulator for breast and glute motion, soft tissue and clothing. Experiment with gravity, movement, fabric tension and hand contact on a stylized 3D model.
 
@@ -13,14 +13,46 @@ Use the selector next to the logo. Switching area resets the running scene and c
 | Mode | Model | Camera on reset |
 | --- | --- | --- |
 | **Breasts** | Original torso and chest physics | Front three-quarter |
-| **Breasts & Butt** | Neck to knees with both pairs active | Rear three-quarter |
-| **Butt** | Waist to knees with hip physics | Rear |
+| **Breasts & Butt** | Neck to shoes with both pairs active | Rear three-quarter |
+| **Butt** | Waist to shoes with hip physics | Rear |
+| **Full body** | Stylized adult athlete with articulated arms, hands, face and hair | Front three-quarter |
+
+### Full body and studio lighting
+
+Choose **Full body** in the header. Missing clothing is filled in with a sports top and leggings. **Character** controls height, width, arm length and breathing. **Studio lighting** adjusts key strength and direction, fill, warmth and contact shadows. The character has a separate skin material. The model finish setting applies to the mannequin views.
+
+Choose **Motion → Treadmill** for a moving belt. Set speed from 1 to 16 km/h and incline from −5% to 15%. At 7.5 km/h the gait switches to running. Use Side to inspect the slope. The player speed selector slows simulation time down to 0.05× without changing the gait.
+
+### Pose studio
+
+1. In **Full body**, open **Settings → Pose studio → Edit pose**. This pauses motion and starts from Rest. Drag mint wrist markers and amber ankle markers with a mouse or finger. Rotate the camera to change the drag plane.
+2. Choose a joint group for precise position, bend, twist, elbow direction, wrist and ankle controls. Lower the hips to bend the knees. Targets beyond reach stop at the limb's length. Choose **Neutral** to reset the pose.
+3. Enter a name and choose **Save pose**. Reusing a name replaces that pose. Choose a saved pose and press **Load** to apply it at the current playhead.
+4. Choose **Set key**, move the playhead, adjust or load another pose and set a second key. The 10-second timeline uses 0.05-second increments. Scrubbing previews the interpolation. Click a time chip to update or remove a key.
+5. **Loop** plays from the first key to the last. Match their poses for a continuous loop. **Stop** returns to editing. **Exit editor** restores the previous motion. Picking another motion also leaves the editor.
+
+**Try a two-second wave.** Set a neutral key at 0 s. Move to 1 s, raise one wrist and choose **Set key**. Move to 2 s, choose **Neutral**, then **Set key** again. Press **Loop**. To change the height, click the 1 s key, move the wrist and press **Set key** to replace that key.
+
+Named poses and the timeline are stored locally for each comparison slot when browser storage is available. A settings link excludes these data. Extreme poses may intersect the body or clothing.
+
+### Compare and export
+
+Open **Settings → Compare & video → Compare A / B**. B starts with a copy of A’s settings and censorship enabled. Adjust its motion and appearance with **B · Settings**. Each view has its own player and camera. Portrait phones stack the views. **Sync motion** follows A’s timing, pose and movement while keeping B’s appearance and tissue settings. Uncheck it to resume B’s own motion. Save any settings you want to keep before closing B.
+
+Select an available format and choose **Record video**. **Stop video** downloads the scene, including both models during comparison. The download link remains available until the next export or page close. Recording stops automatically after 60 seconds and includes no audio or interface. Format availability (WebM or MP4) and frame rate depend on browser and hardware. The separate red player button records an in-memory replay.
+
+| What you want to keep | Control | Scope |
+| --- | --- | --- |
+| A model configuration | **Presets → Copy link** | One model’s settings. Camera, timeline and the other model are excluded. |
+| A reusable pose | **Pose studio → Save pose** | One named pose in the current slot’s browser storage. Set keys separately to build a loop. |
+| A clip you can inspect from another angle | Red button on the player | Up to 30 seconds in memory. Use Replay to change camera or step through the clip. |
+| A file you can share | **Compare & video → Record video** | Up to 60 seconds of the rendered scene. Two models appear side by side in the file, even when stacked on a phone. |
 
 ### Lower body controls
 
-- **Butt geometry** sets overall size from 60% to 150%. The Brazilian default uses 126% size, 109% projection, 106% width and roundness, and 18% sag. Choose **Presets → Classic · walk** to restore the original shape. Presets that saved explicit dimensions retain them. Older links that omitted default fields now use the new values. Try Side view for projection and sag, then Back for spacing, width and asymmetry. Advanced includes upper and lower fullness, crease definition, pelvic width and thigh volume. The estimated masses appear below the sliders.
+- **Butt geometry** sets overall size from 60% to 150%. The Brazilian default uses 126% size, 109% projection, 106% width and roundness, and 18% sag. Choose **Presets → Classic · walk** to use the smaller Classic dimensions with the updated contours. Presets that saved explicit dimensions retain them. Older links that omitted default fields now use the new values. Try Side view for projection and sag, then Back for spacing, width and asymmetry. Advanced includes upper and lower fullness, crease definition, pelvic width and thigh volume. The estimated masses appear below the sliders.
 - **Butt tissue** has separate mass, elasticity, viscosity, stiffness, density, extensibility, compression, volume preservation, damping, muscle tone and skin tension. Fat and muscle fractions add up to 100%. Both sides receive the same controls. Each side has its own state, muscle activation and contact response.
-- **Pelvis** sets tilt, rotation and roll relative to the torso. Choose Manual pelvis to adjust angles without a repeating movement. Walk, Run, Stairs and Lunges counter-rotate the pelvis. Try Squats, Hip sway, Hip circles, Dance and Sit. The seat in Sit compresses the lower surface. Gyroscope works in all three areas.
+- **Pelvis** sets tilt, rotation and roll relative to the torso. Choose Manual pelvis to adjust angles without a repeating movement. Walk, Run, Stairs and Lunges counter-rotate the pelvis. Try Squats, Hip sway, Hip circles, Dance and Sit. In Sit the model hinges forward, lowers onto a seat and recovers upright. Restart to see the descent again. Gyroscope works in all three areas.
 - **Simulation** offers Ice, Jade, Terracotta and Graphite finishes. If the frame rate drops in an expanded view, the app can reduce pixel density. High mesh resolution and complex outfits increase the workload.
 - **Lower clothing** offers briefs, a thong, shorts, leggings, jeans, a skirt, latex shorts, running shorts and a hip harness. Set color, tension, folds, support, slip rate and pull distance. A dress or bodysuit in combined mode temporarily replaces the lower selection and uses the upper color. Pull, Slide and Take off work on these panels too. Removing either half of a full outfit takes off both panels.
 - **Hand (5)** supports two simultaneous grips on soft tissue. On desktop hold Shift on release to pin the first hand, then start a second grip. On a touchscreen place a finger on each side in Hand mode. Use Esc or × to release. Grab and Press work on the rear surface as well.
@@ -112,9 +144,13 @@ For a side profile, choose Rest and Side. Breast size changes overall geometry. 
 
 To inspect finger impressions, choose Rest and keep playback running. Press 5, grab the surface and release with Shift. Reduce Hand opacity to 0% in Contact. You can change finger curl, pressure and grip strength while holding. Right-drag to inspect from another angle.
 
-Motion includes Rest, Walk, Run, Jump and Bend. Speed adjusts movement tempo. The multiplier below the model changes the playback rate of the entire experiment. Additional accelerations in Environment use world axes. Positive Y acceleration increases the downward load.
+**Walk · heels** starts with a shorter stride, less vertical bounce and a narrower knee track. Use **Presets → Heels · full view** to see both regions in sportswear. Under **Motion**, adjust **Heel height** from 0 to 15 cm in 0.5 cm steps. The default is 8 cm. As the heel rises, the step shortens and the feet track closer together. Zero uses the flat walking gait. Switch to **Walk · flat** to keep the heel setting for later.
 
-Combine the mesh, stress map and force arrows or select Surface to clear the overlays. **Motion paths** draws one second of travel for the visible side of the model. The chart follows one surface marker per side in the torso or pelvis frame. In combined mode, choose either region or both. Solid lines represent the chest and dashed lines represent the hips. The ranges appear in that order. Restarting establishes the zero position after settling. Choose displacement, velocity or acceleration. X is lateral, Y vertical and Z forward and back. The readout shows the peak-to-peak range over the visible four seconds for the model's left and right sides.
+In every view with legs, **Physics mesh** shows the joints. Watch the feet from the side. During walking, the heel lands first. The support point travels backwards as on a treadmill, then the heel rises and the toe leaves the floor. In **Lunges**, one foot stays in place while the other steps back. In **Stairs**, the treads descend with the supporting foot. In **Sit**, the pelvis moves back over the seat with the feet planted. Existing version 1 links without a motion field retain the flat walk.
+
+Motion also includes Rest, Run, Jump and Bend. Speed adjusts movement tempo. The multiplier below the model changes the playback rate of the entire experiment. Additional accelerations in Environment use world axes. Positive Y acceleration increases the downward load.
+
+Combine the mesh, stress map and force arrows or select Surface to clear the overlays. **Motion paths** draws one second of travel for the visible side of the model. The chart follows one surface marker per side in the torso or pelvis frame. In **Breasts & Butt** and **Full body**, choose either region or both. Solid lines represent the chest and dashed lines represent the hips. The ranges appear in that order. Restarting establishes the zero position after settling. Choose displacement, velocity or acceleration. X is lateral, Y vertical and Z forward and back. The readout shows the peak-to-peak range over the visible four seconds for the model's left and right sides.
 
 For running, try a slower playback rate. The [trajectory report](Trajectories.html) compares recorded model configurations with study data. Change projection or scrub through the stride. The report uses fixed data and is independent of the current settings.
 
@@ -122,7 +158,7 @@ For running, try a slower playback rate. The [trajectory report](Trajectories.ht
 
 To share the current setup, choose **Presets → Copy link**, then paste the link into a message. If automatic copying is blocked, copy the selected address manually. The downloadable HTML creates links to the hosted JiggleLab app.
 
-The part after `#jl=1` contains settings that differ from the defaults. Anyone with the link can read them. Opening the link restores the simulation area, model finish, hip settings, lower clothing, model parameters, motion mode, clothing, clasp, strap and patch selections. It starts a new simulation with censorship on. Sensor permission, calibration, recordings, camera position, hand contact and momentary cloth deformation are excluded. A gyro link requires the recipient to enable motion. Copy a fresh link after changing settings.
+The part after `#jl=1` contains the shared settings. Older links without a motion field open with the flat walk. Anyone with the link can read them. Opening the link restores the simulation area, model finish, hip settings, body proportions, studio lights, motion mode, treadmill settings, clothing, clasp, strap and patch selections. It starts a new simulation with censorship on. Sensor permission, calibration, recordings, camera position, hand contact and momentary cloth deformation are excluded. A gyro link requires the recipient to enable motion. Copy a fresh link after changing settings.
 
 - Save named settings in Presets. Browser local storage may become unavailable after moving the file, switching browsers or clearing site data.
 - The red button starts or stops recording. The adjacent button replays the clip. Press it again to return to the live scene. Pause, single-step and camera controls work during replay.
@@ -138,7 +174,7 @@ Base mass applies to one side at the reference geometry, density of 1,000 kg/m³
 
 The hand has a palm and five fingers with three segments each. Squeezing gathers tissue toward the grip. Finger pads press on the volume mesh, with finer impressions resolved on the visible surface. These indentations are not measured separately in the chart. Strong compression may cause intersections. Relative edge strain drives the stress map and the arrows approximate the resulting load. This is a visual simulation without biomechanical validation.
 
-The [hip measurements](MOTION.md#hip-motion) cover walking excursion and hip angles. The gait model uses phased leg swing, pelvic rotation and a load pulse at each footfall. During squats the thighs turn out, the pelvis rolls back near the bottom and extension increases muscle recruitment. There is no full skeleton, ground reaction solver or measured 3D glute trajectory for running or squats. In combined mode the upper and lower clothing panels solve separately, including their own self-contact. Extreme joint angles, rapid pulls and removal can expose clipping. The removal animation uses a guided displacement. The different lower styles use approximate material behavior.
+The [hip measurements](MOTION.md#hip-motion) cover walking excursion and hip angles. The gait model uses phased leg swing, pelvic rotation and a load pulse at each footfall. During squats the thighs turn out, the pelvis rolls back near the bottom and extension increases muscle recruitment. The legs use inverse kinematics. The upper body ends at the neck and upper arms. Ground contact is procedural and does not compute reaction forces. Extreme settings can move a foot target beyond reach. We have no measured 3D glute trajectory for running or squats. In combined mode the upper and lower clothing panels solve separately, including their own self-contact. Extreme joint angles, rapid pulls and removal can expose clipping. The removal animation uses a guided displacement. The different lower styles use approximate material behavior.
 
 ## Development
 

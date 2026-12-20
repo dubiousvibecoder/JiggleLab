@@ -23,9 +23,12 @@ Start with repeatable measurements before changing forces. Run `node tools/measu
 
 | Area | Candidate change | How to evaluate it |
 | --- | --- | --- |
+| Full body | Check shoulder and elbow motion against independent recordings | Compare wrist paths, arm swing and shoulder rotation at matched walking and running speeds. |
+| Pose studio | Reduce self-intersections at extreme joint angles | Test overhead reaches, crossed arms and deep squats from the front, side and back. |
+| Comparison and video | Check long recordings across mobile browsers | Compare the first and last frames of synchronized A/B exports and track memory use during a full minute. |
 | Clothing | Share contact between upper and lower garments in combined mode | Pull a loose upper panel across a waistband. Inspect overlap during release and check frame cost. |
 | Rendering | Add subtle contact shadows around folds and garment edges | Compare matching views under several finishes. Check for shadows that persist after separation. |
 | Presets and movement | Add repeatable motion sequences for turns, stairs or asymmetric loading | Verify playback, reset and shared links, including links made before the change. |
-| Performance | Profile mobile, balanced and high-detail settings | Compare frame times and memory on a phone and the reference laptop in all three modes. Measure physics and rendering separately. |
+| Performance | Profile mobile, balanced and high-detail settings | Compare frame times and memory on a phone and the reference laptop in all four simulation areas, then repeat with A/B comparison enabled. Measure physics and rendering separately. |
 
 Keep WebGL 2 and offline use available. Consider a WebGPU path only if profiling identifies a bottleneck that it can address. Record hardware, browser, scene, resolution and solver settings with performance results.

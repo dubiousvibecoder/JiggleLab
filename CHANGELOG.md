@@ -2,14 +2,25 @@
 
 [Project](README.md) · [Roadmap](ROADMAP.md) · [Full commit history](https://github.com/dubiousvibecoder/JiggleLab/commits/main/)
 
-## Unreleased
+## 2026-12-20
+
+### Character and animation
+
+- Added [Full body](GUIDE.md#full-body-and-studio-lighting) with sportswear, articulated arms, breathing, adjustable proportions, studio lights and soft ground shadows.
+- Added [Pose studio](GUIDE.md#pose-studio) with draggable wrists and ankles, saved poses and a 10-second keyframe timeline.
+- Added an adjustable treadmill, 0.05× playback and [A/B comparison with local video export](GUIDE.md#compare-and-export). Each model has its own controls. Optional sync follows A’s motion.
+
+### Movement and contact
+
+- Made **Walk · heels** the startup gait. **Walk · flat** preserves the earlier gait for legacy links. Added adjustable heels, shoes, ankle-length jeans and leggings.
+- Retimed heel strike, push-off and leg recovery against [recorded joint trajectories](MOTION.md#joint-trajectory-comparison). Added a joint overlay, moving stair treads, reverse lunges, planted feet in Sit and a hip hinge in Squats.
+- Reshaped the hips, lower back and thigh fold. Adjusted pelvic roll, regional tissue response and contact. Documented [walking marker rotation and timing](MOTION.md#hip-motion).
+
+## 2026-12-19
 
 - Added [Codex Cloud setup](DEVELOPMENT.md), [agent instructions](AGENTS.md), [architecture](ARCHITECTURE.md), [physics notes](PHYSICS.md) and a [roadmap](ROADMAP.md).
 - Added automated tests, packaging checks and Chrome smoke tests to GitHub Actions. Added a local preview server for the hosted edition.
 - Normalized line endings before generating the offline cache version for consistent Windows and Linux builds.
-
-## 2026-12-19
-
 - Added **Butt** and **Breasts & Butt** modes, hip motion, lower garments and simultaneous hand contact. [ef28cc2](https://github.com/dubiousvibecoder/JiggleLab/commit/ef28cc2)
 - Tuned walking, running and squats. Made Brazilian the default hip shape and kept Classic available. [61d4d71](https://github.com/dubiousvibecoder/JiggleLab/commit/61d4d71)
 - Documented the remaining limits of glute realism. [220c0f3](https://github.com/dubiousvibecoder/JiggleLab/commit/220c0f3)

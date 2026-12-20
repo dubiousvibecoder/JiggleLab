@@ -33,8 +33,15 @@ export function tissueMass(p,{r,h,d}){
 export function projectionAt(g){
   return 1-.046*g-.18*Math.max(g,0)**2
 }
-export function widthAt(g){
-  return 1-.065*g
+// The posterior prominence sits medial to the femur. The broad upper
+// attachment runs out towards the hip, the lower fibres taper inward.
+export function lateralOffset(form,depth,g){
+  if(!form.rear)return .12*depth
+  return form.r*(.115*g-.145*clamp(depth/form.d,0,1)**2)
+}
+export function widthAt(g,form){
+  // Narrow towards the iliac crest above the greater trochanter.
+  return 1-.065*g-(form?.rear ? .16*Math.max(0,g)**2 : 0)
 }
 // Vertical shear leaves the attachment fixed. For each depth the offset
 // is independent of height, so changing sag preserves cross-sectional area.
@@ -43,14 +50,14 @@ export function profileOffset(form,depth){
   const drop=form.sag-.25
   // Settle the midsection along with the tip instead of stretching just the front.
   const arc=drop>0 ? 1-(1-t)**2.4 : t*t*(3-2*t)
-  return .085*depth-form.h*.56*drop*arc
+  return (form.rear?-.045:.085)*depth-form.h*.56*drop*arc
 }
 
 // Transfer fullness towards the lower pole between wall and apex.
 export function sectionHeight(form,depth,upper){
   const t=clamp(depth/form.d,0,1)
   const transfer=.25*form.fullness*4*t*(1-t)*(1.25-.5*t)
-  if(form.rear)return form.h*(upper?1+.32*form.upper:.84+.27*form.fullness)
+  if(form.rear)return form.h*(upper?1+.32*form.upper:.71+.24*form.fullness)
   return form.h*(upper?1.29-transfer*.72:.91+transfer)
 }
 
@@ -84,7 +91,7 @@ export class Tissue {
       const a=3*(i+j*row+k*plane), u=2*i/N-1,v=2*j/N-1,t=k/L
       const f=u*Math.sqrt(1-v*v/2),g=v*Math.sqrt(1-u*u/2)
       const z=t*d*Math.sqrt(Math.max(.038,1-f*f-g*g))*projectionAt(g)
-      const lateral=form.rear?r*f*widthAt(g):r*f*widthAt(g)+.12*z
+      const lateral=r*f*widthAt(g,form)+lateralOffset(form,z,g)
       x[a]=side*(form.rear?Math.max(.16,c+lateral):c+lateral)
       x[a+1]=y+g*sectionHeight(this.form,z,g>0)+profileOffset(this.form,z)
       x[a+2]=form.rear?-6-z:7.65+z-.25*lateral
@@ -190,20 +197,26 @@ export class Tissue {
     const lengthen=form.rear ? .095*p.stretchHip-.032*p.activation:0
     const retract=1-1/((1+widen)*(1+lengthen))
     prev.set(x)
-    for(let a=0;a<x.length;a+=3)for(let q=0;q<3;q++){
-      const i=a+q
-      x[i]-=offset[i]
-      vel[i]-=offsetSpeed[i]
-      let shift=0
+    for(let a=0;a<x.length;a+=3){
+      let dx=0,dy=0,dz=0
       if(form.rear){
-        const dy=rest[a+1]-form.y
-        if(q===0)shift=widen*(rest[a]-form.side*form.c*.46)
-        if(q===1)shift=dy*lengthen-.4*p.flex-.46*p.stretchHip+.32*p.activation
-        if(q===2)shift=(-rest[a+2]-6)*retract-.28*p.activation
+        const height=clamp((rest[a+1]-form.y)/form.h,-1,1)
+        // Load shortens and thickens the upper, lateral region most.
+        // Inferior fibres track the thigh more closely through swing.
+        const outer=(form.side*rest[a]-form.c)/form.r
+        const contraction=p.activation*(1+.42*height+.28*outer)
+        dx=widen*(rest[a]-form.side*form.c*.46)+form.side*.19*contraction
+        dy=(rest[a+1]-form.y)*lengthen-(.43-.38*height)*p.flex-.46*p.stretchHip+.47*contraction
+        dz=(-rest[a+2]-6)*retract-.46*contraction
       }
-      const next=mobility[a]*(slide[q]+shift)
-      offsetSpeed[i]=(next-offset[i])/dt
-      offset[i]=next
+      for(let q=0;q<3;q++){
+        const i=a+q
+        x[i]-=offset[i]
+        vel[i]-=offsetSpeed[i]
+        const next=mobility[a]*(slide[q]+(q===0?dx:q===1?dy:dz))
+        offsetSpeed[i]=(next-offset[i])/dt
+        offset[i]=next
+      }
     }
     let sx=0,sy=0,sz=0,total=0
     const driveSum=[0,0,0]

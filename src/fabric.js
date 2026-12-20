@@ -21,7 +21,11 @@ vec3 garmentColor(vec3 p,vec3 n,vec3 eye,vec3 key,float edge){
   if(cloth==1.){
     seam=max(lineAt(y-hem-1.65,.1),lineAt(edge,.24));
     thread=vec3(.36,.93,.82);
-    dye*=1.-.28*step(y,hem+1.48)+.045*warp;
+    float knit=warp*(1.-smoothstep(.15,.5,fwidth(y)));
+    dye*=1.-.28*step(y,hem+1.48)+.07*knit;
+    float panel=smoothstep(11.,11.4,x-.18*y);
+    dye*=1.-.19*panel;
+    seam=max(seam,.67*lineAt(x-.18*y-11.,.105)*facing);
   }else if(cloth==2.||cloth==3.){
     float cupSeam=dy+.6*(a.y-hem)-.067*u*u;
     seam=max(lineAt(cupSeam,.075)*facing,lineAt(y-hem-1.2,.085));

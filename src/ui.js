@@ -1,3 +1,4 @@
+import {combined} from './settings.js'
 import {Spline,MoveHorizontal,Pin,createElement,Bookmark,ChevronDown,CircleHelp,Box,Orbit,Move,Hand,HandGrab,Pointer,Scan,RotateCcw,Pause,Play,StepForward,Repeat2,PanelRight,SlidersHorizontal,Activity,Layers,Shirt,Dna,Earth,Cpu,ChartSpline,Maximize2,Minus,X,Trash2,Volleyball,Waypoints,Flame,Move3d,PersonStanding,Footprints,Plus,Square} from 'lucide'
 import {regions,bottoms,finishes,ranges,modes,sections,initial,presets} from './settings.js'
 import {hipForm,hipParameters} from './hips.js'
@@ -45,10 +46,12 @@ export function ui(p,change,apply,phone){
    details.open=i<2||title==='Tissue properties'
    if(['Butt geometry','Butt tissue','Pelvis','Lower clothing'].includes(title))details.dataset.zone='lower'
    if(['Tissue properties','Geometry','Anatomy','Clothing'].includes(title))details.dataset.zone='upper'
+   if(title==='Character')details.dataset.zone='full'
    if(symbol==='shirt')details.dataset.group='clothes'
    if(symbol==='hand')details.dataset.group='contact'
    const head='<summary><i data-i="'+symbol+'"></i>'+title+'<i data-i="down"></i></summary>'
-   details.innerHTML=head+(i<2?keys.slice(0,3).map(field).join('')+'<details class="more"><summary>Advanced<i data-i="down"></i></summary>'+keys.slice(3).map(field).join('')+'</details>':keys.map(field).join(''))
+   const visible=keys.includes('heelHeight')?4:3
+   details.innerHTML=head+(i<2?keys.slice(0,visible).map(field).join('')+'<details class="more"><summary>Advanced<i data-i="down"></i></summary>'+keys.slice(visible).map(field).join('')+'</details>':keys.map(field).join(''))
    if(title==='Butt geometry')details.insertAdjacentHTML('beforeend','<div id="hipMassInfo"></div>')
    settings.append(details)
    details.ontoggle=()=>{if(i>1&&details.open&&details.matches(':focus-within'))details.scrollIntoView({block:'nearest',behavior:'smooth'})}
@@ -103,13 +106,13 @@ export function ui(p,change,apply,phone){
    const lower=p.region!=='breasts',upper=p.region!=='butt'
    $('region').value=p.region
    document.body.dataset.region=p.region
-   $('trace').hidden=p.region!=='both'
+   $('trace').hidden=!combined(p.region)
    $('bottom').value=p.bottom
    $('bottomTint').value=p.bottomTint
    $('finish').value=p.finish
    settings.querySelector('.sizing').hidden=!upper
-   for(const d of settings.querySelectorAll('[data-zone]'))d.hidden=d.dataset.zone==='upper'?!upper:!lower
-   const extended=p.region==='both'&&p.cloth&&[6,7,8].includes(outfits[p.garment]?.id)
+   for(const d of settings.querySelectorAll('[data-zone]'))d.hidden=d.dataset.zone==='full'?p.region!=='full':d.dataset.zone==='upper'?!upper:!lower
+   const extended=combined(p.region)&&p.cloth&&[6,7,8].includes(outfits[p.garment]?.id)
    if(lower){
      const mass=side=>tissueMass(hipParameters(p),hipForm(p,side)).toFixed(2)
      $('hipMassInfo').textContent='Mass · left '+mass(1)+' kg · right '+mass(-1)+' kg'
@@ -142,9 +145,14 @@ export function ui(p,change,apply,phone){
    for(const b of document.querySelectorAll('[data-hex]'))b.classList.toggle('picked',b.dataset.hex===p.tint)
    for(const k of ['support','compression','taut','folds','slipRate','pull'])$(k).closest('label').hidden=!p.cloth
    $('mode').value=p.mode
+   $('heelHeight').closest('label').hidden=p.mode!=='heels'
+   const belt=p.mode==='treadmill'
+   for(const key of ['beltSpeed','incline'])$(key).closest('label').hidden=!belt
+   $('freq').closest('label').hidden=belt
+   if(belt)$('freq').closest('.more').open=true
    const gyro=p.mode==='gyro'
    phoneMode(gyro)
-   for(const key of ['speed','amplitude'])$(key).closest('label').hidden=gyro
+   for(const key of ['speed','amplitude'])$(key).closest('label').hidden=gyro||belt
    $('freq').closest('.more').hidden=gyro
  }
  const refit=document.createElement('button')
@@ -155,17 +163,22 @@ export function ui(p,change,apply,phone){
  sync()
  $('region').oninput=settings.oninput=e=>{
    const key=e.target.id
+   if(e.target.closest('[data-studio]'))return
    if(key==='garment'){change(key);wear(p,e.target.value);sync();return}
    const val=e.target.type==='range'?+e.target.value:e.target.type==='checkbox'?e.target.checked:e.target.value
    if(!change(key,val)){sync();return}
    p[key]=val
    if(key==='region'){
+     if(val==='full'){
+       if(!p.cloth)wear(p,'sport')
+       if(p.bottom==='none')p.bottom='leggings'
+     }
      settings.scrollTop=0
      if(opened==='clothes')panel('clothes')
    }
    if(key==='muscle')p.fat=100-val
    if(key==='fat')p.muscle=100-val
-   if(key==='mode'&&val!=='gyro')p.freq=({walk:1.7,run:2.6,bend:.55,jump:1.25,rest:1.7,squat:.45,lunge:.65,circle:.55,hips:.85,stairs:1.35,dance:1.7})[val]??1
+   if(key==='mode'&&val!=='gyro')p.freq=({heels:1.7,walk:1.7,run:2.6,bend:.55,jump:1.25,rest:1.7,squat:.45,lunge:.65,circle:.55,hips:.85,stairs:1.35,dance:1.7})[val]??1
    sync()
  }
  $('defaults').onclick=()=>{apply(initial);sync();notice('Settings reset')}
@@ -189,11 +202,13 @@ export function ui(p,change,apply,phone){
    if(!modal.open)modal.showModal()
  }
  $('help').onclick=()=>{
-   article.innerHTML=`<p><strong>Simulation area</strong> · Use the header to choose Breasts, Breasts &amp; Butt or Butt. The last option opens from behind. Use Pelvis for manual angles, Butt geometry for shape, and Butt tissue for material controls. Both sides share settings but respond separately. The Brazilian shape is the default. Choose Classic · walk under Presets for the previous shape.</p>
+   article.innerHTML=`<p><strong>Simulation area</strong> · Use the header to choose Breasts, Breasts &amp; Butt, Butt or Full body. Choose Full body for the character, pose editor and animation timeline. Use Pelvis for manual angles, Butt geometry for shape, and Butt tissue for material controls. Both sides share settings but respond separately. The Brazilian shape is the default. Choose Classic · walk under Presets for a smaller profile.</p>
    <p><strong>View</strong> · Right-drag to orbit and scroll to zoom. Press F to reset the camera. When paused or replaying, dragging with the rotate tool also moves the camera.</p>
    <p><strong>Model</strong> · Rotate the model (1) or move the torso (2). With Move selected, hold Shift to rotate or scroll to adjust depth. Press R to restart.</p>
    <p><strong>Touch</strong> · Drag with one finger to use a tool. Orbit with two fingers or pinch to zoom. Tap the pin before a grab to hold it. Tap × to release.</p>
    <p><strong>Gyroscope</strong> · Choose Gyroscope under Motion, hold your phone steady and tap Enable motion. Tilt or move the phone. Tap Recenter to set a new neutral pose.</p>
+   <p><strong>Full body</strong> · Use Pose studio to drag wrists and ankles. Set keys at different times, then choose Loop. Use Motion → Treadmill for belt speed and incline.</p>
+   <p><strong>Compare &amp; video</strong> · Open B for independent settings, or sync motion to A. Record video saves the scene locally. The red player button stores a separate replay in memory.</p>
    <p><strong>Share</strong> · Presets → Copy link shares your current settings. Recordings, sensor data and permissions stay on your device. Shared links open with censorship on.</p>
    <p><strong>Grab (3) and press (4)</strong> · Drag on the front of the chest or the rear of the hips. Scroll to change contact depth. Start a grab with Shift to pin a point. Esc clears all pins.</p>
    <p><strong>Hand (5)</strong> · Hold to squeeze. Pin one hand with Shift on release, then use the second. On touchscreens place two fingers directly on the tissue. Scroll to curl the fingers or hold Shift while scrolling to adjust depth. Reduce hand opacity in Contact to see the surface.</p>
@@ -210,12 +225,14 @@ export function ui(p,change,apply,phone){
  }
  let saved=[]
  const presetKey='jigglelab.presets'
- try{
-   const current=localStorage.getItem(presetKey)
-   const data=JSON.parse(current??localStorage.getItem('forma.presets')??'[]')
-   if(Array.isArray(data))saved=data
-   if(current===null&&saved.length)localStorage.setItem(presetKey,JSON.stringify(saved))
- }catch{}
+ function refreshPresets(){
+   try{
+     const current=localStorage.getItem(presetKey)
+     const data=JSON.parse(current??localStorage.getItem('forma.presets')??'[]')
+     if(Array.isArray(data))saved=data
+     if(current===null&&saved.length)localStorage.setItem(presetKey,JSON.stringify(saved))
+   }catch{}
+ }
  function store(){
    try{localStorage.setItem(presetKey,JSON.stringify(saved));return true}
    catch{notice('Local storage is unavailable');return false}
@@ -231,10 +248,11 @@ export function ui(p,change,apply,phone){
    notice('Shared configuration loaded')
  })
  $('presets').onclick=function show(){
+   refreshPresets()
    article.innerHTML='<div class="row shareRow"><strong>Current settings</strong><button class="box" id="copyLink">Copy link</button></div><input readonly hidden id="shareUrl" aria-label="Configuration link"><div id="shareStatus" role="status"></div>'
    const copy=$('copyLink'),link=$('shareUrl'),status=$('shareStatus')
    copy.onclick=async()=>{
-     const base=location.protocol==='file:'?document.querySelector('link[rel=canonical]').href:location.href
+     const base=['file:','about:'].includes(location.protocol)?document.querySelector('link[rel=canonical]').href:location.href
      link.value=configurationLink(p,base)
      try{
        await navigator.clipboard.writeText(link.value)
@@ -266,11 +284,13 @@ export function ui(p,change,apply,phone){
      e.preventDefault()
      const name=form.querySelector('input').value.trim()
      if(!name)return
+     refreshPresets()
      saved.push({name,values:{...p}})
      const ok=store();modal.close();if(ok)notice('Preset saved')
    }
    article.append(form);open('Presets')
  }
+ return {sync,panel}
 }
 let axis=1
 document.querySelectorAll('[data-axis]').forEach(button=>button.onclick=()=>{
@@ -284,7 +304,7 @@ export function plot(samples,now){
  const ctx=canvas.getContext('2d'),m=$('metric').selectedIndex
  ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,w,h)
  $('units').textContent=['mm','cm/s','m/s²'][m]
- const zone=$('region').value==='both'?$('trace').value:$('region').value
+ const zone=combined($('region').value)?$('trace').value:$('region').value
  const keys=zone==='both'?['data','hip']:zone==='butt'?['hip']:['data']
  const series=samples.filter(a=>a.t>=now-4&&a.t<=now+.00001&&keys.every(key=>a[key]?.[m]?.length===2))
  let peak=0

@@ -1,5 +1,8 @@
+import {fullOptions} from './performance.js'
+export const combined=region=>region==='both'||region==='full'
+
 // Label, initial value, minimum, maximum, step, unit
-export const regions={breasts:'Breasts',both:'Breasts & Butt',butt:'Butt'}
+export const regions={breasts:'Breasts',both:'Breasts & Butt',butt:'Butt',full:'Full body'}
 export const finishes={ice:'Ice',jade:'Jade',clay:'Terracotta',graphite:'Graphite'}
 export const bottoms={none:'No bottoms',briefs:'Briefs',thong:'Thong',shorts:'Shorts',leggings:'Leggings',jeans:'Jeans',skirt:'Skirt',rubber:'Latex shorts',sport:'Running shorts',harness:'Hip harness'}
 export const hipShape={
@@ -16,11 +19,13 @@ export const hipPhysics={
   fat:['Fat fraction',46,0,100,1,'%'],muscle:['Muscle fraction',54,0,100,1,'%'],tone:['Muscle tone',45,0,100,1,'%'],buttSkin:['Skin tension',60,0,100,1,'%']
 }
 export const ranges={
+  ...fullOptions,
   ...hipShape,...hipPhysics,tilt:['Pelvic tilt',0,-25,25,1,'°'],hipTurn:['Pelvic rotation',0,-45,45,1,'°'],hipRoll:['Hip roll',0,-20,20,1,'°'],
   bottomSlip:['Bottom slip rate',100,0,250,5,'%'],bottomPull:['Bottom pull distance',4,0,10,.1,'cm'],
   bottomTight:['Bottom tension',48,0,100,1,'%'],bottomFolds:['Bottom folds',50,0,100,1,'%'],bottomSupport:['Bottom support',30,0,100,1,'%'],
   tiltGain:['Tilt sensitivity',100,0,200,1,'%'],shakeGain:['Acceleration sensitivity',100,0,200,1,'%'],
   speed:['Speed',1,.1,2,.05,'×'], amplitude:['Amplitude',100,0,200,1,'%'],
+  heelHeight:['Heel height',8,0,15,.5,'cm'],
   freq:['Frequency',1.7,.3,3.5,.05,'Hz'],sway:['Sway',5,0,20,.5,'°'],
   breastSize:['Breast size',100,55,150,1,'%'],
   sag:['Sag',25,0,100,1,'%'],fullness:['Lower fullness',65,0,100,1,'%'],
@@ -43,13 +48,15 @@ export const ranges={
   push:['Contact depth',0,-3,3,.1,'cm'],
   grid:['Mesh resolution',6,4,10,2,''],iterations:['Iterations',4,1,10,1,''],hz:['Solver frequency',120,90,240,30,'Hz']
 }
-export const initial={...Object.fromEntries(Object.entries(ranges).map(([k,r])=>[k,r[1]])),region:'breasts',finish:'ice',bottom:'none',bottomTint:'#167973',mode:'walk',cloth:false,garment:'sport',tint:'#246071',pasties:'',patchTint:'#a52151',
+export const initial={...Object.fromEntries(Object.entries(ranges).map(([k,r])=>[k,r[1]])),region:'breasts',finish:'ice',bottom:'none',bottomTint:'#167973',mode:'heels',cloth:false,garment:'sport',tint:'#246071',pasties:'',patchTint:'#a52151',
   censor:true,nippleTint:'#796e9a',areolaTint:'#978fae'}
-export const modes={rest:'Rest',walk:'Walk',run:'Run',jump:'Jump',bend:'Bend',gyro:'Gyroscope',squat:'Squats',lunge:'Lunges',circle:'Hip circles',hips:'Hip sway',stairs:'Stairs',sit:'Sit',dance:'Dance',manual:'Manual pelvis'}
-export const presets={'Default model':{},'Brazilian · walk':{region:'butt'},'Classic · walk':{region:'butt',buttSize:100,buttWidth:100,buttHeight:0,buttDepth:100,buttRound:100,buttSag:24,buttSpacing:17,buttUpper:60,buttLower:65,pelvis:100,thigh:100},'Dual · stairs':{region:'both',mode:'stairs',freq:1.35,cloth:true,bottom:'sport'},'Butt · squats':{region:'butt',mode:'squat',freq:.45,bottom:'leggings'},'Light jog':{mode:'run',freq:2.6,cloth:true},'Unsupported jumps':{mode:'jump',freq:1.25},'Zero gravity':{mode:'rest',gravity:0,drag:1},'Soft tissue':{elastic:26,ligament:26,skin:25,stretch:72,viscosity:22}}
+export const modes={rest:'Rest',heels:'Walk · heels',walk:'Walk · flat',treadmill:'Treadmill',run:'Run',jump:'Jump',bend:'Bend',gyro:'Gyroscope',squat:'Squats',lunge:'Lunges',circle:'Hip circles',hips:'Hip sway',stairs:'Stairs',sit:'Sit',dance:'Dance',manual:'Manual pelvis'}
+export const presets={'Default model':{},'Full body · studio':{region:'full',cloth:true,bottom:'leggings'},'Full body · treadmill':{region:'full',mode:'treadmill',cloth:true,bottom:'sport',beltSpeed:9},'Heels · full view':{mode:'heels',region:'both',cloth:true,bottom:'leggings'},'Brazilian · walk':{region:'butt'},'Classic · walk':{region:'butt',buttSize:100,buttWidth:100,buttHeight:0,buttDepth:100,buttRound:100,buttSag:24,buttSpacing:17,buttUpper:60,buttLower:65,pelvis:100,thigh:100},'Dual · stairs':{region:'both',mode:'stairs',freq:1.35,cloth:true,bottom:'sport'},'Butt · squats':{region:'butt',mode:'squat',freq:.45,bottom:'leggings'},'Light jog':{mode:'run',freq:2.6,cloth:true},'Unsupported jumps':{mode:'jump',freq:1.25},'Zero gravity':{mode:'rest',gravity:0,drag:1},'Soft tissue':{elastic:26,ligament:26,skin:25,stretch:72,viscosity:22}}
 export const sections=[
-  ['activity','Motion',['mode','speed','amplitude','freq','sway']],
+  ['activity','Motion',['mode','heelHeight','speed','amplitude','beltSpeed','incline','freq','sway']],
   ['body','Butt geometry',Object.keys(hipShape)],
+  ['body','Character',['stature','breadth','reach','breath']],
+  ['earth','Studio lighting',['keyLight','azimuth','fillLight','warmth','contactShade']],
   ['layers','Butt tissue',Object.keys(hipPhysics)],
   ['move','Pelvis',['tilt','hipTurn','hipRoll']],
   ['layers','Tissue properties',['mass','elastic','viscosity','density','rigidity','stretch','compress','volume']],

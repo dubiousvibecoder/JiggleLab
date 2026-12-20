@@ -22,9 +22,16 @@ test('all built-in presets and slider endpoints round-trip',()=>{
 })
 test('invalid or incompatible links cannot change the simulator',()=>{
   assert.equal(readConfiguration('#section'),undefined)
-  for(const field of ['grid=9','grid=NaN','hz=900','mode=unknown','mode=toString','fit=7',
+  for(const field of ['heelHeight=15.5','heelHeight=0.25','grid=9','grid=NaN','hz=900','mode=unknown','mode=toString','fit=7',
     'peeled=2','censor=false','constructor=x','__proto__=x','tint=bad','freq=1&freq=2']){
     assert.equal(readConfiguration('#jl=1&'+field),null,field)
   }
   assert.equal(readConfiguration('#jl=2'),null)
+})
+
+test('legacy links keep flat walking while new heels links name the gait',()=>{
+  assert.equal(readConfiguration('#jl=1&region=butt').mode,'walk')
+  const url=new URL(configurationLink(initial,base))
+  assert.match(url.hash,/mode=heels/)
+  assert.equal(readConfiguration(url.hash).mode,'heels')
 })

@@ -137,7 +137,7 @@
 #region,#trace{background:#1b242e;color:#64ead0;border:1px solid #344453;border-radius:9px;padding:8px 10px;font-weight:700;cursor:pointer}
 #trace{width:100%;padding:4px 7px;margin-top:7px;font-size:11px}
 #chart.mini #trace{display:none}
-body[data-region=both] #span{font-size:10px;white-space:normal;text-align:right}
+body:is([data-region=both],[data-region=full]) #span{font-size:10px;white-space:normal;text-align:right}
 #settings [hidden]{display:none!important}
 @media(max-width:620px){
  #region{max-width:31vw;font-size:11px;padding:7px 3px}
@@ -152,7 +152,68 @@ body[data-region=both] #span{font-size:10px;white-space:normal;text-align:right}
 #chart #trace{margin:6px 0 0;padding:4px 6px}
 #region:focus-visible,#trace:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 #settings #bottom,#settings #finish{padding-left:0}
-body[data-region=both] .plotAxis output{max-width:120px}
+body:is([data-region=both],[data-region=full]) .plotAxis output{max-width:120px}
 @media(max-width:450px){#display button{width:32px}#camera{max-width:111px}#top label svg:first-child{display:none}}
 @media(max-width:360px){#display button{width:28px}#camera{max-width:91px}}
 @media(min-width:396px) and (max-width:480px){header .logo{font-size:17px}#install span{display:none}#install{width:34px;padding:0}}
+
+body:not([data-region=full]) #poseStudio{display:none}
+[data-studio] p{font-size:12px;line-height:1.5;color:var(--muted);margin:10px 0}
+[data-studio] .line,#keys,#syncRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:11px 0;font-size:12px}
+[data-studio] .box,#keys button,#settingsB{flex:auto;padding:0 9px;min-width:0;white-space:nowrap;font-size:12px}
+[data-studio] select,[data-studio] input[type=text]{flex:1;min-width:70px;width:0;height:35px;padding:0 9px;border-radius:8px;border:1px solid #ffffff26;background:#111922;color:#d4dce5;font:inherit}
+#poseEdit,#download,#keys .selected,#settingsB{color:var(--mint)}
+#keys button{height:31px;max-width:74px;background:#222e3e}
+#keys .selected{outline:1px solid}
+#angles .setting{margin:11px 0}
+#stopVideo,#closeB{position:absolute;z-index:4;top:var(--edge);right:var(--edge);padding:0 10px}
+#stopVideo{color:#ff9ba6;top:auto;bottom:80px}
+#compareView{position:absolute;inset:0 0 0 auto;border:none;border-left:1px solid var(--border);width:50%;height:100%;background:#121a25}
+.comparing #view{width:50%}
+.comparing #top{right:auto}
+.comparing #closeB{right:calc(50% + 10px);color:var(--mint)}
+.comparing #player{left:25%}
+.comparing :is(#tools,#axes,#display,#chart,#touchActions),.peer :is(.logo,#live,#install,#wardrobe,#tools,#axes,#display,#chart,#touchActions,#help,#dock,#showPanel){display:none!important}
+.peer header{position:absolute;inset:0 0 auto;z-index:2;background:transparent;border:0;height:46px;padding:0 8px;gap:5px}
+.peer #region{width:auto;max-width:42%;min-width:52px}
+.peer #presets{padding:0 7px;font-size:12px}
+.peer aside.glass{position:absolute;inset:46px 0 0 auto;z-index:3;width:min(100%,320px);height:auto;margin:0}
+.peer[data-panel=settings] #settings>[data-group]{display:block}
+.peer.linked :is(#player,#poseStudio,#mode,#defaults,#presets){display:none}
+.peer.linked details:has(#mode){display:none}
+.peer #player,.comparing #player{gap:2px;padding:4px;max-width:48%}
+.peer #player{max-width:98%}
+:is(.peer,.comparing) #player button{width:34px;height:36px}
+@media(max-width:1120px){
+ .comparing #player :is(em,#timer,#record,#replay){display:none}
+ .comparing #top label{padding:0 5px!important}
+}
+@media(max-width:700px) and (orientation:portrait){
+ .comparing #view{width:100%;height:50%}
+ #compareView{inset:auto 0 0;width:100%;height:50%;border-left:none;border-top:1px solid var(--border)}
+ .comparing #player{left:50%;bottom:calc(50% + 4px);max-width:96%}
+ .comparing #closeB{right:10px}
+ .comparing #stopVideo{bottom:53%;right:5px}
+}
+@media(max-width:540px){
+ .peer #timer,.peer #player em,.peer #presets svg{display:none}
+ .peer #top{left:5px}
+}
+@media(max-width:360px){
+ .peer #presets,.peer #player :is(#record,#replay){display:none}
+}
+/* Keep both camera viewports the same size, including on stacked screens. */
+body.peer{padding:0}
+.peer main{height:100dvh}
+.peer #top{top:48px;right:auto}
+.peer #top label{height:29px}
+.peer #camera{font-size:11px;max-width:86px}
+.peer #top label svg:first-child{display:none}
+.peer #presets{flex-shrink:0}
+.peer #settingsB{flex:0 0 auto}
+.peer #player{bottom:var(--edge)}
+@media(max-height:470px){
+ .peer #top{top:50px}
+ .peer #player{bottom:4px}
+ .peer #camera{max-width:74px}
+}

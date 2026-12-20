@@ -1,6 +1,6 @@
 import {clothNormals} from './clothNormals.js'
 import * as T from 'three'
-import {clamp,projectionAt,widthAt,profileOffset,sectionHeight,padOverlap} from './physics.js'
+import {clamp,lateralOffset,projectionAt,widthAt,profileOffset,sectionHeight,padOverlap} from './physics.js'
 
 // Lofted rib cage, waist and pelvis. Height, half-width, depth, forward offset.
 const profile=[
@@ -19,7 +19,7 @@ export function section(y){
 }
 const blend=(a,b,k)=>Math.min(a,b)-Math.max(k-Math.abs(a-b),0)**2/(4*k)
 const gauss=x=>Math.exp(-x*x)
-export function base(x,y,z,[w,d,cz]){
+export function base(x,y,z,[w,d,cz],full=false){
   const f=x/w,g=(z-cz)/d
   let body=(Math.sqrt(f*f+g*g)-1)*d
   if(z>0){
@@ -38,7 +38,7 @@ export function base(x,y,z,[w,d,cz]){
     body+=.72*gauss(x/1.65)*gauss((y-1)/22)
     body-=.7*gauss((x-8.4)/5)*gauss((y-10)/7)
   }
-  if(x>9&&y>0){
+  if(!full&&x>9&&y>0){
     const t=clamp((17-y)*.078,0,1)
     const ax=16.7+t*3.8
     let arm=Math.sqrt((x-ax)**2+((z+1.45)*.91)**2+(y-17+t/.078)**2)-(5.55-1.15*t+.38*gauss((t-.22)/.34))
@@ -48,16 +48,17 @@ export function base(x,y,z,[w,d,cz]){
   return -blend(-body,Math.min(y+31,31-y),.55)
 }
 const H=.42,NX=133,NY=163,NZ=101,S=NX*NY
-let field
+const fields=[]
 const X=i=>(i-66)*H,Y=j=>(j-81)*H,Z=k=>(k-36)*H
-function sculpt(forms){
+function sculpt(forms,full){
+  let field=fields[+full]
   if(!field){
-    field=new Float32Array(S*NZ)
+    field=fields[+full]=new Float32Array(S*NZ)
     for(let j=0;j<NY;j++){
       const y=Y(j),r=section(y)
       for(let i=66;i<NX;i++)for(let k=0;k<NZ;k++){
         const offset=k*S+j*NX
-        field[offset+i]=field[offset+132-i]=base(X(i),y,Z(k),r)
+        field[offset+i]=field[offset+132-i]=base(X(i),y,Z(k),r,full)
       }
     }
   }
@@ -134,7 +135,7 @@ export function bind(rest,body){
     const x=rest[i]*side,u=x-c,z=body.form.rear?-rest[i+2]-6:rest[i+2]-7.65+.25*u,v=rest[i+1]-y-profileOffset(body.form,z)
     if(x<=0||z<=-.14*d||Math.abs(u)>r*1.6||Math.abs(v)>h*2)continue
     const g=v/sectionHeight(body.form,z,v>0),a=clamp(g,-1,1)
-    const radius=Math.sqrt(((u-(body.form.rear?0:.12*z))/(r*widthAt(a)))**2+g*g+(z/(d*projectionAt(a)))**2)
+    const radius=Math.sqrt(((u-lateralOffset(body.form,z,a))/(r*widthAt(a,body.form)))**2+g*g+(z/(d*projectionAt(a)))**2)
     // The cage already accounts for depth. Blend only the attachment margin
     // into the adjacent torso, keeping the upper and lower poles mobile.
     const t=clamp((1.6-radius)/.59,0,1)*clamp((z/d+.14)/.52,0,1)*clamp(x/2.3,0,1)
@@ -193,8 +194,8 @@ function refineLandmarks({positions,faces},bodies){
   const Index=vertices.length/3>65535?Uint32Array:Uint16Array
   return {positions:Float32Array.from(vertices),faces:Index.from(faces)}
 }
-export function prepareSurface(bodies){
-  const {positions,faces}=refineLandmarks(extract(sculpt(bodies.map(b=>b.form))),bodies)
+export function prepareSurface(bodies,full=false){
+  const {positions,faces}=refineLandmarks(extract(sculpt(bodies.map(b=>b.form),full)),bodies)
   return {positions,faces,bindings:bodies.map(b=>bind(positions,b))}
 }
 // Follow one material point on the rendered surface. The graph and the
@@ -232,7 +233,7 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
   const pos=geo.attributes.position,rest=pos.array.slice(),strain=new Float32Array(rest.length/3)
   geo.setAttribute('original',new T.BufferAttribute(rest,3))
   geo.setAttribute('strain',new T.BufferAttribute(strain,1))
-  const normals=bodies[0].form.rear?()=>clothNormals(geo):normalUpdater(geo,bindings)
+  const normals=bodies[0].form.rear?hipNormals(geo):normalUpdater(geo,bindings)
   bodies.forEach((body,i)=>{body.marker=surfaceMarker(body,bindings[i],rest)})
   function update(heat,pads=[],deform){
     for(let b=0;b<2;b++){
@@ -271,6 +272,24 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
     normals()
   }
   return {geo,update}
+}
+
+// The entire lower mesh articulates. Average over one ring to avoid
+// diagonal bands from uneven surface-net cells under the studio lights.
+function hipNormals(geo){
+  const n=geo.attributes.normal.array,faces=geo.index.array,avg=n.slice()
+  return ()=>{
+    clothNormals(geo)
+    avg.set(n)
+    for(let i=0;i<faces.length;i++){
+      const a=3*faces[i],b=3*faces[i%3===2?i-2:i+1]
+      avg[a]+=n[b];avg[a+1]+=n[b+1];avg[a+2]+=n[b+2]
+    }
+    for(let i=0;i<n.length;i+=3){
+      const scale=1/(Math.sqrt(avg[i]**2+avg[i+1]**2+avg[i+2]**2)||1)
+      n[i]=avg[i]*scale;n[i+1]=avg[i+1]*scale;n[i+2]=avg[i+2]*scale
+    }
+  }
 }
 
 // Only faces adjoining the moving region need new normals. Average across

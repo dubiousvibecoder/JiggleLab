@@ -28,6 +28,7 @@ flowchart TD
 | Breasts | `state.bodies` | Original torso and upper wardrobe. |
 | Breasts & Butt | Both arrays | Upper mesh cropped at the waist, lower surface blended into the torso. The pelvis is a child of the torso. |
 | Butt | `state.lower` | Upper mesh hidden and chest stepping skipped. Default view faces the back. |
+| Full body | Both arrays | Separate shoulder surface, articulated character and optional pose targets. |
 
 Each pair is ordered by side `[-1, +1]`. The chart displays the model's left side first. For picking, use the hit object's frame. A hand on the hips must move with the pelvis while the torso rotates.
 
@@ -36,6 +37,7 @@ Each pair is ordered by side `[-1, +1]`. The chart displays the model's left sid
 | Change | Start with | Follow through |
 | --- | --- | --- |
 | Slider, default, preset | [settings.js](src/settings.js), [ui.js](src/ui.js) | [share.js](src/share.js), recording and rebuild logic in main, responsive CSS. |
+| Legs and shoes | [skeleton.js](src/skeleton.js), [footwear.js](src/footwear.js) | Foot targets in stage coordinates, pelvis-local skinning in [hips.js](src/hips.js), joint overlay and replay. |
 | Sensor or movement | [gyro.js](src/gyro.js), [motion.js](src/motion.js), [hips.js](src/hips.js) | Frame sampling, pose replay, marker measurements. |
 | Soft tissue or anatomy | [physics.js](src/physics.js), [sculpt.js](src/sculpt.js), [hips.js](src/hips.js) | [resize.js](src/resize.js), shader uniforms and contact surfaces. |
 | Touch, grip or camera | [control.js](src/control.js), [hand.js](src/hand.js) | Studio hit tests, contact forces, pinning and replay. |
@@ -49,11 +51,18 @@ The physics lattice and visible surface have different resolutions. Surface nets
 
 The build embeds the resize worker as source text. During a slider drag, the main thread coalesces edits, submits one outstanding job and discards stale replies after a rebuild. The worker returns mesh arrays, bindings and settled positions. A compatible replacement can retain displacement and velocity. The synchronous fallback remains important for browsers that block Blob workers.
 
+## Character, timeline and comparison
+
+- [character.js](src/character.js) builds the stylized head and limbs. [performance.js](src/performance.js) handles arm motion, pose limits, interpolation and belt cadence. [stage.js](src/stage.js) owns the lights, projected shadows and moving belt.
+- [editor.js](src/editor.js) and [handles.js](src/handles.js) edit one timeline per slot. Named poses and keys use local storage under `jl-editor-1-a` and `jl-editor-1-b`. Replay snapshots include joint targets.
+- [comparison.js](src/comparison.js) loads the same embedded bundle into an on-demand local frame. A draws B in the same animation callback. Optional sync transmits motion samples to the separate solver. [video.js](src/video.js) composites the WebGL buffers before presentation and uses MediaRecorder for local download.
+
 ## State and privacy
 
 - **Presets** use the browser's `jigglelab.presets` local storage key with a legacy `forma.presets` fallback.
-- **Share links** encode settings that differ from defaults in a `#jl=1` fragment. The parser validates ranges, step alignment, choices and compatible garment states. Changing a default also changes old links that omitted that field. Test this explicitly. Anyone who receives a link can read its settings.
-- **Recording** stores one in-memory clip of up to 30 seconds, including tissue positions, pose, fabric and contacts. Replay temporarily replaces the live view and restores the saved state on exit. Changing topology invalidates the clip.
+- **Share links** encode one model’s settings in a `#jl=1` fragment. The v1 parser keeps flat walking as the fallback for older links. Full body links include explicit upper and lower clothing choices. The parser validates ranges, step alignment, choices and compatible garment states. Changing a default also changes old links that omitted that field. Test this explicitly. Anyone who receives a link can read its settings.
+- **Replay** stores one in-memory clip per model of up to 30 seconds, including tissue positions, pose, fabric and contacts. Replay temporarily replaces the live view and restores the saved state on exit. Changing topology invalidates the clip.
+- **Video** captures a silent stream for up to 60 seconds. The encoder requests 30 frames per second and limits the output to 1920 × 1080. Browser support determines the available formats.
 - **Phone motion** requires an explicit action. Leaving the sensor mode or hiding the page stops listeners. New sessions need their own permission and calibration flow.
 
 ## Build and delivery

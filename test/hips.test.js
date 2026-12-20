@@ -91,3 +91,32 @@ test('all bottom panels, dresses and bodysuit drape and restore at rest',()=>{
   wardrobe.reset()
   assert.equal(wardrobe.snapshot(),null)
 })
+
+test('posterior prominences sit medial to the hip axes at the default depth',()=>{
+  const pair=hipBodies(p),surface=hipSurface(p,pair)
+  const v=surface.positions
+  for(const body of pair){
+    const {side,c,y}=body.form
+    let tip=0
+    for(let i=0;i<v.length;i+=3){
+      if(v[i]*side>0 && v[i+2]<v[tip+2])tip=i
+    }
+    assert.ok(v[tip]*side>c*.65 && v[tip]*side<c)
+    assert.ok(Math.abs(v[tip+1]-y)<2)
+    assert.ok(v[tip+2]<-17 && v[tip+2]>-20)
+  }
+})
+
+test('separated medial nodes retain their approach velocity until contact',()=>{
+  const pair=hipBodies(p),[a,b]=pair
+  const i=a.tip
+  a.x[i]=-.2;b.x[i]=.2
+  a.x[i+1]=b.x[i+1]+4
+  a.vel[i]=1;b.vel[i]=-1
+  contactHips(pair)
+  assert.equal(a.vel[i],1)
+  assert.equal(b.vel[i],-1)
+  a.x[i+1]=b.x[i+1]
+  contactHips(pair)
+  assert.equal(a.vel[i],b.vel[i])
+})

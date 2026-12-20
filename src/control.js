@@ -22,8 +22,6 @@ export function controls(studio,canvas,p,state,notice){
    attach(second.hand,frame?.other)
    pads=rig.show(frame).concat(second.show(frame?.other||null))
  }
- root.add(new T.HemisphereLight(0xffffff,0x7ca5c6,2.1))
- const light=new T.DirectionalLight(0xffffff,1.9);light.position.set(-1,1,1);root.add(light)
  const pose=[0,0,0,0,0,0]
  const turn=new ModelTurn()
  let tool='orbit',hover

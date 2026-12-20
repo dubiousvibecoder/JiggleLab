@@ -43,9 +43,19 @@ Multipliers accumulate within a time step and reset for the next one. The tetrah
 
 ## Pelvis and legs
 
+Full body scales the rendered stage while the two inertial frames sample the original solver coordinates. Treadmill speed sets stride length and cadence. An incline rotates the belt and rig together, with a compensating forward trunk angle. The slope is a visual and kinematic control. It does not change the gravity vector in the solver. Manual wrist and ankle targets use two-link inverse kinematics with a bounded reach. Joint limits do not include whole-body collision avoidance.
+
 [hips.js](src/hips.js) uses a shared control set for two independent bodies. A full walk or run stride spans two footfalls. Phase curves drive flexion and a filtered load pulse near stance. Squat flexion peaks around the deepest position as the pelvis rolls back. The thighs turn outward, and the extension phase increases recruitment.
 
-Flexion widens and lengthens the posterior envelope. The reciprocal depth factor `1 / ((1 + widen) × (1 + lengthen))` redistributes bulk. This is an approximate deformation layered on the local solver. Muscle fraction changes core stiffness. Muscle and fat currently share one lattice per side. The leg blend, paired medial contacts and seat plane are approximations.
+The heels profile uses a separate flexion curve, a smaller vertical excursion and a lateral weight transfer shared by the torso and pelvis. Pelvic roll and heel height steer the knee direction. The torso and tissue drive blend from flat to heels over the first 8 cm. Above 8 cm the step continues to shorten while the lateral foot spacing stays fixed. Stair climbing has its own swing and loading curves. Jump flexion follows compression during ground contact. In Sit the torso and legs share a one-second transition and the seat plane compensates for the model's descent.
+
+[skeleton.js](src/skeleton.js) places the ankle and solves a 43 cm thigh and a 42 cm shin analytically. The support phase spans 62% of flat walking, about 65% of walking in heels and 36% of running. A small cadence-dependent height adjustment keeps the knee from locking when the filtered torso lags the foot targets. The ankle pivots about the heel and then the front of the shoe as the contact point moves at belt speed. The sole profile determines the height needed at each pitch, with additional clearance in swing. The stair treads and foot targets share the same 16 cm rise and 28 cm run at default amplitude. The treads are visual guides. The stage ignores camera and whole-model turns. Targets outside the reach of the leg are clamped, which can break contact at extreme settings. The model prescribes motion without solving ground reaction forces.
+
+[footwear.js](src/footwear.js) attaches the shoe to the ankle. The skin uses the same knee and ankle positions transformed into pelvis coordinates. Phase, height and transition data are saved for replay. The flexion curves still control tissue deformation and recruitment. The final joint angles depend on the foot targets and can differ from those curves.
+
+The cage and surface share a medial shift of the posterior prominence, a narrower upper section and a shorter lower pole. The surface blends into the outer thigh while retaining a curved medial fold. The thigh rotation fades near the posterior attachment and blends into the shin around the knee.
+
+During flat walking a third harmonic shapes pelvic roll through weight transfer. Load recruits the upper and lateral region more strongly, while the lower region follows thigh flexion more closely. These spatial weights are procedural. Flexion widens and lengthens the posterior envelope. The reciprocal depth factor `1 / ((1 + widen) × (1 + lengthen))` redistributes bulk. This is an approximate deformation layered on the local solver. Muscle fraction changes core stiffness. Muscle and fat currently share one lattice per side. The leg blend, paired medial contacts and seat plane are approximations.
 
 ## Garments and touch
 

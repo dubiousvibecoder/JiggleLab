@@ -26,11 +26,24 @@ Open the demo in a **WebGL 2** browser on desktop or mobile. No account is requi
 | **Breasts** · default | [Walking](https://jigglelab.pages.dev/) | Watch the chest move relative to the rib cage. |
 | **Breasts & Butt** | [Run with a sports top and shorts](https://jigglelab.pages.dev/#jl=1&region=both&mode=run&freq=2.5&cloth=true&bottom=sport) | Compare solid chest curves and dashed hip curves on the same scale. |
 | **Butt** | [Squats in leggings](https://jigglelab.pages.dev/#jl=1&region=butt&mode=squat&freq=0.45&bottom=leggings) | Start from behind. Switch to Side to inspect hip flexion and the shape under load. |
+| **Full body** | [Walk on a 3% incline](https://jigglelab.pages.dev/#jl=1&region=full&mode=treadmill&beltSpeed=5&incline=3&cloth=true&bottom=leggings) | Adjust speed, incline, body proportions, breathing and lighting. |
+
+### Compare a stride from two angles
+
+Open the **Full body** example above. Under **Settings → Compare & video**, choose **Compare A / B** and enable **Sync motion**. Set B’s camera to **Side**. Pause or step through the stride with A’s player to inspect foot contact from both angles. Turn sync off to give B a different motion.
+
+![Two synchronized views of the same treadmill step, in perspective and from the side](docs/media/full-comparison.jpg)
+
+*Captured in headless Chromium with software WebGL. The frame counter reflects that test environment.*
+
+To make your own animation, [save poses and set keyframes](GUIDE.md#pose-studio). You can [record a video](GUIDE.md#compare-and-export) of one model or both directly in the browser.
 
 > [!NOTE]
-> **Butt physics is still a work in progress.** The motion doesn’t look very realistic yet. I’ll keep refining it over time.
+> **Butt physics is experimental.** The [walking comparison](MOTION.md#hip-motion) tracks waist-relative motion and the angle between surface markers. Running and squat tissue motion still lack independent 3D validation. I’ll keep refining it over time.
 
-The **Brazilian** profile is the default for both hip views. Choose **Presets → Classic · walk** for the original proportions. [Watch walking, running and squatting side by side](docs/media/hip-motion.gif).
+**Walk · heels** is the startup gait. Choose **Presets → Heels · full view** for the combined view in sportswear. Adjust **Motion → Heel height** between 0 and 15 cm. The knees and ankles follow the changing footpath. Toggle **Physics mesh** to see the joints. [See the heel walk from three angles](docs/media/heels.gif). Choose **Walk · flat** to reproduce the walking comparisons.
+
+The **Brazilian** profile is the default for all views that include the hips. Choose **Presets → Classic · walk** for a smaller profile. [Watch walking, running and squatting side by side](docs/media/hip-motion.gif).
 
 Select **Motion paths** for the last second of travel. The chart covers four seconds. Try **Sit** to see the seat limit downward motion, then switch to **Manual pelvis** and change the tilt.
 
@@ -73,19 +86,22 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 | Area | Controls |
 | --- | --- |
-| Motion | Walk, run, jump, bend, squat, lunge, climb stairs, sway, circle, sit or dance. Drive the model manually or move your phone. Adjust cadence, sway, amplitude, external acceleration and sensor sensitivity. |
+| Motion | Walk in heels or with a flat step, run, jump, bend, squat, lunge, climb stairs, sway, circle, sit or dance. Drive the model manually or move your phone. Adjust cadence, sway, amplitude, external acceleration and sensor sensitivity. |
 | Shape | Vary size, sag, lower fullness, spacing, projection and asymmetry independently. Censorship starts on. |
 | Hips | Change size, width, height, projection, roundness, sag, spacing, asymmetry, fullness, crease, pelvis width and thigh volume. Muscle fraction, tone and skin tension affect the response on both sides. |
 | Tissue | Explore elasticity, damping, density, volume preservation, ligament stiffness and skin stiffness. |
 | Contact | Grab a point, press the surface or close a five-finger hand. Pin a hand and use another, or touch two places at once. |
 | Inspection | Combine the volume mesh, stress map and force vectors. Plot displacement, velocity or acceleration along any axis. |
-| Playback | Save local presets, record up to 30 seconds in memory, slow down playback or advance one step at a time. |
+| Character and lighting | Change height, width, arm length, breathing, light direction, warmth and contact shadows. |
+| Animation | Drag wrists and ankles, adjust joint targets, save named poses and loop a sequence of keyframes. |
+| Playback | Slow down to 0.05×, advance one step at a time or replay up to 30 seconds in memory. |
+| Video | Save up to 60 seconds as WebM or MP4, depending on browser support. |
 
 ## Clothing and contact
 
 ![Sports bra, satin dress, lace bralette, latex bodysuit and lace-up corset rendered in JiggleLab](docs/media/styles.png)
 
-Mix ten upper garments with nine lower options, including briefs, a thong, shorts, leggings, jeans, a skirt, latex shorts, running shorts and a hip harness. In the combined view, dresses and the latex bodysuit include their own lower panel. Choose a garment and adjust its color, support, compression, tension and folds. Seven adhesive patterns can be worn separately or under clothing.
+Mix ten upper garments with nine lower options, including briefs, a thong, shorts, leggings, jeans, a skirt, latex shorts, running shorts and a hip harness. In **Breasts & Butt** and **Full body**, dresses and the latex bodysuit include their own lower panel. Choose a garment and adjust its color, support, compression, tension and folds. Seven adhesive patterns can be worn separately or under clothing.
 
 With **Take off (8)**, slide a gold clasp sideways or pull a single strap down from the shoulder. Support changes on the affected side. Drag an exposed pastie to peel it off independently. See the [gesture guide](GUIDE.md#using-the-hand-to-take-things-off) for compatible garments and how to restore the fit.
 

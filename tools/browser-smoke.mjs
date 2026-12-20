@@ -54,6 +54,32 @@ try {
     assert.equal(await cached.page.locator('#' + id).inputValue(), value)
   }
   console.log('Offline PWA opened a shared squat configuration.')
+  await page.close()
+  const studio = cached.page
+  await studio.locator('#region').selectOption('full')
+  await studio.locator('#dock [data-panel="settings"]').tap()
+  await studio.locator('#poseStudio summary').tap()
+  await studio.locator('#poseEdit').tap()
+  await studio.evaluate(() => {
+    const click = id => document.getElementById(id).click()
+    const set = (selector, value) => {
+      const field = document.querySelector(selector)
+      field.value = value
+      field.dispatchEvent(new Event('input', {bubbles: true}))
+    }
+    click('addKey')
+    set('#cursor', 2)
+    set('input[name="drop"]', 20)
+    click('poseSave')
+    click('addKey')
+    set('#cursor', 1)
+  })
+  assert.equal(await studio.locator('input[name="drop"]').inputValue(), '10')
+  assert.equal(await studio.locator('#keys button').count(), 2)
+  assert.equal(await studio.locator('#library option').count(), 1)
+  await studio.locator('#poseEdit').tap()
+  assert.equal(await studio.locator('#mode').inputValue(), 'squat')
+  console.log('Offline full-body pose editing, key interpolation and motion restoration verified.')
   assert.deepEqual(errors, [])
 } finally {
   if (errors.length) console.error(errors)

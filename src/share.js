@@ -4,7 +4,8 @@ import {decals} from './patterns.js'
 import {hasClasp,hasStraps} from './fasteners.js'
 
 // Version 1 shares only preset fields. No permissions, recordings or local names.
-const defaults={...initial,fit:0,peeled:0}
+// Older v1 links omitted the flat walk. Write the new gait explicitly.
+const defaults={...initial,mode:'walk',fit:0,peeled:0}
 const colors=['bottomTint','tint','patchTint','nippleTint','areolaTint']
 const choices={region:regions,finish:finishes,bottom:bottoms,mode:modes,garment:outfits,pasties:decals}
 
@@ -13,7 +14,7 @@ export function configurationLink(p,base){
   const data=new URLSearchParams({jl:'1'})
   for(const key of Object.keys(defaults)){
     const value=p[key]
-    if(key==='censor'||value===undefined||value===defaults[key])continue
+    if(key==='censor'||value===undefined||(value===defaults[key]&&!(p.region==='full'&&['cloth','bottom'].includes(key))))continue
     data.set(key,String(value))
   }
   url.search=''
@@ -42,6 +43,10 @@ export function readConfiguration(hash){
     else if(key==='fit'&&/^[0-7]$/.test(value))result.fit=Number(value)
     else if(key==='peeled'&&/^[0-2]$/.test(value))result.peeled=Number(value)
     else return null
+  }
+  if(result.region==='full'){
+    if(!seen.has('cloth'))result.cloth=true
+    if(!seen.has('bottom'))result.bottom='leggings'
   }
   const id=result.cloth?outfits[result.garment].id:0
   if((result.fit&3)&&!hasStraps(id))return null

@@ -1,3 +1,4 @@
+import {combined} from './settings.js'
 import * as T from 'three'
 import {hasClasp,seam,target,clasp,sideBit,covered,peel} from './fasteners.js'
 import {finish} from './fabric.js'
@@ -21,11 +22,13 @@ void main(){
 const fragmentShader=`
 varying vec3 N,V,P;
 varying float border,load;
-uniform float heat;
+uniform float heat,ambient;
+uniform vec3 lightDir,lightColor;
 ${finish}
 void main(){
   vec3 normal=normalize(N)*(gl_FrontFacing?1.:-1.);
-  vec3 color=garmentColor(P,normal,normalize(V),normalize(vec3(-.53,.87,.53)),border);
+  vec3 color=garmentColor(P,normal,normalize(V),lightDir,border);
+  color*=mix(vec3(ambient),lightColor,.35+.4*max(0.,dot(normal,lightDir)));
   color*=.79+.21*smoothstep(.04,.26,border);
   if(!gl_FrontFacing)color*=.58;
   if(heat>.5){
@@ -117,14 +120,14 @@ export function layers(root,uniforms){
       top=bottom=null
       if(item){
         const cut=neckline(item.id,uniforms.hem.value,uniforms.apex.value)
-        const layer=cutSurface(source,p.region==='both'&&item.id===8?(x,y,z)=>Math.min(y+14.9,cut(x,y,z)):cut,
-          p.region==='both'&&[1,6,7,8].includes(item.id)?.76:0)
+        const layer=cutSurface(source,combined(p.region)&&item.id===8?(x,y,z)=>Math.min(y+14.9,cut(x,y,z)):cut,
+          combined(p.region)&&[1,6,7,8].includes(item.id)?.76:0)
         tailor(layer,item,uniforms.apex.value,uniforms.hem.value)
         outer.geometry=layer.geo
-        top=new Drape(layer,item,false,p.region==='both'&&[1,6,7,8].includes(item.id)?2:undefined)
+        top=new Drape(layer,item,false,combined(p.region)&&[1,6,7,8].includes(item.id)?2:undefined)
         if(hasClasp(item.id))top.join=seam(layer.geo,uniforms.hem.value)
         top.contact=new SkinContact(source,uniforms.apex.value)
-        if(item.skirt&&p.region!=='both'){
+        if(item.skirt&&!combined(p.region)){
           // Build a reproducible reference lattice even mid-swing or on replay.
           skirt(item,uniforms.tint.value,[0,0])
           const geo=skirt.mesh.geometry
@@ -134,7 +137,7 @@ export function layers(root,uniforms){
         }
       }
     }
-    skirt(p.region==='both'?null:item,uniforms.tint.value,swing)
+    skirt(combined(p.region)?null:item,uniforms.tint.value,swing)
     const elapsed=Math.min(.075,Math.max(0,time-previous))
     previous=time
     if(!top)return
@@ -148,7 +151,7 @@ export function layers(root,uniforms){
       bottom.layer.normal.set(skirt.mesh.geometry.attributes.normal.array)
     }
     top.configure(p,action,!!replay)
-    const steps=Math.ceil(elapsed*(top.fit||top.open?120:p.region==='both'?60:90)-1e-6)
+    const steps=Math.ceil(elapsed*(top.fit||top.open?120:combined(p.region)?60:90)-1e-6)
     // Advance both dress panels together so they exchange contact impulses
     // before velocities are committed. Preserve the fit during removal.
     if(replay||!detached){

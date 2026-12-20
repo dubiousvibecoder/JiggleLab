@@ -39,7 +39,9 @@ Open [the local preview](http://127.0.0.1:4173/). Stop it with Ctrl+C. The optio
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs the Node test suite, including physics, interaction, gyroscope and sharing. |
-| `node --test test/hipMotion.test.js` | Runs a single suite during development. |
+| `node --test test/hipMotion.test.js test/skeleton.test.js` | Checks hip motion, leg lengths, foot placement and contact timing. |
+| `node --test test/performance.test.js` | Checks treadmill speed, arm reach, joint limits, keyframes and Full body links. |
+| [Gait comparison](MOTION.md#joint-trajectory-comparison) | Compares simulated knee angles with three reference recordings. |
 | `npm run build` | Rebuilds the portable HTML, hosted site, icons, manifest, preview image and versioned service worker. |
 | `npm run check` | Runs tests, builds both editions and verifies packaging, embedded script syntax and offline assets. |
 | `npm run test:browser` | Tests the existing build in headless Chrome via Playwright Core. |
@@ -47,6 +49,10 @@ Open [the local preview](http://127.0.0.1:4173/). Stop it with Ctrl+C. The optio
 | `node tools/measure-hips.mjs` | Prints stride and squat metrics for the lower body. |
 
 Playwright Core is a development dependency. It uses installed Google Chrome by default. Set `CHROME_PATH` to the executable of a compatible Chrome or Chromium if auto-discovery fails. The smoke test uses software WebGL for a controlled local page, an isolated browser profile and an ephemeral HTTP port. It does not require the production site.
+
+The smoke test opens the portable file directly, checks the mobile chart, then loads a shared setup through the offline service worker. It edits a Full body pose and checks keyframe interpolation and restoration of the previous motion. A managed browser may block `file://` navigation before the first assertion. Report that restriction and check the direct-file result in CI.
+
+For a manual export check, open two Full body views with different motions. Enable **Sync motion**, change B’s camera and record a short clip in each supported format. Verify both views appear from the first frame, then disable sync and check that B resumes its own motion.
 
 ## What CI checks
 

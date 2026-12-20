@@ -5,12 +5,16 @@ import {covered} from './fasteners.js'
 // a fold to the other, so never restrict the search to its starting triangle.
 const pitch=1.25, width=64, plane=width*width
 const corners=[0,1,width,width+1,plane,plane+1,plane+width,plane+width+1]
-const bin=x=>Math.floor(x/pitch+32)
+const bin=(x,size=pitch)=>Math.floor(x/size+32)
 
 export class SkinContact {
   constructor(source,apex){
     this.source=source
     this.lower=!apex
+    // The lower mesh extends to the ankles. Cover it with the same number
+    // of bins, including the back swing and deep hip flexion.
+    this.cell=this.lower?2.4:pitch
+    this.centerY=this.lower?-65:0
     this.head=new Int32Array(plane*width)
     this.inner=new Float32Array(plane)
     const rest=source.attributes.original.array
@@ -42,9 +46,9 @@ export class SkinContact {
       if(!shield&&height&&r<6.25)h=height*(.24*Math.exp(-r/1.45)+.76*Math.exp(-r*r/width4))
       const x=points[i]=v[i]+n[i]*h,y=points[i+1]=v[i+1]+n[i+1]*h,z=points[i+2]=v[i+2]+n[i+2]*h
       if(outlineOnly)continue
-      const by=bin(y+(this.lower?48:0)),bz=bin(z-(this.lower?9:0))
-      if(by<0||by>=width||bz<0||bz>=width)continue
-      const column=bin(x)+width*by
+      const bx=bin(x,this.cell),by=bin(y-this.centerY,this.cell),bz=bin(z,this.cell)
+      if(bx<0||bx>=width||by<0||by>=width||bz<0||bz>=width)continue
+      const column=bx+width*by
       // Keep the deepest front-facing sample in each chest column. The
       // inner envelope remains usable when a tight fold closes over cloth
       // and the nearest skin moves outside the local contact band.
@@ -56,7 +60,8 @@ export class SkinContact {
   }
   nearest(x,y,z){
     const {head,next,points:v}=this
-    const key=bin(x-pitch*.5)+width*bin(y-pitch*.5+(this.lower?48:0))+plane*bin(z-pitch*.5-(this.lower?9:0))
+    const s=this.cell
+    const key=bin(x-s*.5,s)+width*bin(y-this.centerY-s*.5,s)+plane*bin(z-s*.5,s)
     let best=Infinity,index=-1
     for(let k=0;k<8;k++){
       for(let j=head[key+corners[k]];j>=0;j=next[j]){
@@ -72,8 +77,8 @@ export class SkinContact {
   project(pos,i,gap,cache,stick=false){
     const x=pos[i],y=pos[i+1]
     let z=pos[i+2]
-    if(this.lower?(Math.abs(y+48)>38||Math.abs(z-9)>38||Math.abs(x)>37):(y< -34||y>34||Math.abs(x)>32||Math.abs(z)>35))return
-    if(z>3&&Math.abs(x)<12&&y> -12&&y<20){
+    if(this.lower?(Math.abs(y-this.centerY)>74||Math.abs(z)>74||Math.abs(x)>74):(y< -34||y>34||Math.abs(x)>32||Math.abs(z)>35))return
+    if(!this.lower&&z>3&&Math.abs(x)<12&&y> -12&&y<20){
       const floor=this.inner[bin(x)+width*bin(y)]
       if(floor!==Infinity&&z<floor-.15)z=pos[i+2]=floor
     }

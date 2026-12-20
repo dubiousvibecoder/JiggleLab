@@ -1,4 +1,12 @@
 import * as T from 'three'
+import {poseHandles} from './handles.js'
+import {lights,floorEffects} from './stage.js'
+import {character} from './character.js'
+import {combined} from './settings.js'
+import {gait} from './performance.js'
+import {prepareSurface} from './sculpt.js'
+import {skeleton,stairStep} from './skeleton.js'
+import {articulatedRig} from './footwear.js'
 import {hipSurface,bendLegs} from './hips.js'
 import {lowerClothing} from './lowerCloth.js'
 import {createSculpture} from './sculpt.js'
@@ -8,7 +16,7 @@ import {outfit} from './wardrobe.js'
 import {covered} from './fasteners.js'
 const V=T.Vector3
 const material=new T.ShaderMaterial({
- uniforms:{baseTint:{value:new V()},covered:{value:new T.Vector2()},anatomy:{value:new V()},nippleTint:{value:new V()},areolaTint:{value:new V()},
+ uniforms:{lightDir:{value:new V()},lightColor:{value:new V()},ambient:{value:1},baseTint:{value:new V()},covered:{value:new T.Vector2()},anatomy:{value:new V()},nippleTint:{value:new V()},areolaTint:{value:new V()},
    tint:{value:new V()},heat:{value:0},cloth:{value:0},stiffness:{value:1},hem:{value:-3.6},apex:{value:[new V(),new V()]}},
  vertexShader:`
  attribute vec3 original;
@@ -39,7 +47,8 @@ const material=new T.ShaderMaterial({
  varying vec3 localP,N,V;
  varying float stress;
  uniform float heat,stiffness;uniform vec3 baseTint;
- uniform vec3 anatomy,nippleTint,areolaTint;
+ uniform vec3 anatomy,nippleTint,areolaTint,lightDir,lightColor;
+ uniform float ambient;
  uniform vec3 apex[2];
  float sq(float a){return a*a;}
  vec3 spectrum(float v){
@@ -49,7 +58,7 @@ const material=new T.ShaderMaterial({
  }
  void main(){
    vec3 n=normalize(N),v=normalize(V),p=localP;
-   vec3 key=normalize(vec3(-.53,.87,.53)),fill=normalize(vec3(.62,.42,.51));
+   vec3 key=lightDir,fill=normalize(vec3(.62,.42,.51));
    float x=abs(p.x),y=p.y,z=p.z;
    float diff=max(0.,dot(n,key)*.73+.27);
    float second=max(0.,dot(n,fill));
@@ -62,13 +71,15 @@ const material=new T.ShaderMaterial({
       base=mix(base,areolaTint,1.-smoothstep(.84*anatomy.z,anatomy.z,radius));
       base=mix(base,nippleTint,1.-smoothstep(.73*anatomy.x,1.19*anatomy.x,radius));
    }
-   vec3 color=base*(vec3(.21,.24,.32)+diff*vec3(.76,.75,.71)+second*vec3(.21,.2,.21));
+   vec3 color=base*(ambient*(vec3(.21,.24,.32)+second*vec3(.21,.2,.21))+lightColor*diff*vec3(.76,.75,.71));
    color+=vec3(.09,.105,.12)*pow(max(0.,dot(n,normalize(key+v))),19.);
    color+=vec3(.08,.12,.18)*pow(second,10.);
    color+=vec3(.15,.49,.52)*edge1+vec3(.36,.37,.59)*edge2;
    color+=rim*mix(vec3(.2,.43,.45),vec3(.29,.28,.46),smoothstep(-.4,.4,n.x));
    float ao=1.-.19*exp(-sq(x/3.2)-sq((y-6.)/6.))*smoothstep(4.,10.,z);
    ao-=.19*exp(-sq((x-15.)/2.)-sq((y-11.)/6.));
+   // Suppress studio rim light inside the shaded intergluteal cleft.
+   ao-=.42*exp(-sq(x/2.2)-sq((y+38.)/9.))*smoothstep(7.,12.,-z);
    color*=ao;
    if(heat>.5)color=mix(color*.59,spectrum(stress*stiffness)*(.54+.46*diff),smoothstep(.001,.063,stress));
    gl_FragColor=vec4(color,1.);
@@ -92,7 +103,7 @@ function platform(){
 }
 export function studio(canvas,axes){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
- const scene=new T.Scene(),root=new T.Group(),camera=new T.PerspectiveCamera(26,1,1,600)
+ const scene=new T.Scene(),root=new T.Group(),camera=new T.PerspectiveCamera(26,1,1,2000)
  const pelvis=new T.Group(),inversePelvis=new T.Matrix4()
  root.add(pelvis)
  const base=platform(),upper=layers(root,material.uniforms),bottom=lowerClothing(pelvis)
@@ -105,7 +116,7 @@ export function studio(canvas,axes){
  hips.visible=cage.visible=seatMesh.visible=false
  let lower,glutes=[],region='breasts'
  function crop(){
-   if(region!=='both')return
+   if(!combined(region))return
    const indices=model.geo.index.array,y=model.geo.attributes.original
    const kept=[]
    for(let i=0;i<indices.length;i+=3){
@@ -116,6 +127,8 @@ export function studio(canvas,axes){
  function setLower(next,p,surface){
    bottom.reset()
    region=p.region;glutes=next
+   skeletonView.center.visible=!!next.length
+   skeletonView.helper.visible=false
    mesh.visible=region!=='butt'
    if(!surface)crop()
    hips.geometry.dispose()
@@ -127,10 +140,27 @@ export function studio(canvas,axes){
      lower.geo.boundingSphere.radius=105
    }
    if(surface)return
-   framing=region==='both'?1.84:region==='butt'?1.13:1
-   center=region==='both'?-23:region==='butt'?-46:0
+   framing=region==='full'?3.1:region==='both'?2.55:region==='butt'?1.9:1
+   center=region==='full'?-39:region==='both'?-50:region==='butt'?-73:0
  }
- scene.add(root,base)
+ const skeletonView=articulatedRig(pelvis)
+ const ground=new T.Group()
+ ground.matrixAutoUpdate=false
+ const tread=new T.BoxGeometry(48,1.5,28)
+ const steps=Array.from({length:4},()=>{
+   const plate=new T.Mesh(tread,new T.MeshStandardMaterial({
+     color:0x305868,transparent:true,depthWrite:false,roughness:.62
+   }))
+   ground.add(plate)
+   return plate
+ })
+ ground.add(base)
+ const setLights=lights(scene),effects=floorEffects(ground)
+ const stage=new T.Group()
+ stage.add(root)
+ scene.add(stage,ground,skeletonView.helper)
+ let avatar
+
  const mesh=new T.Mesh(new T.BufferGeometry(),material)
  root.add(mesh)
  const arrows=[0xb394ff,0x55e5c7,0xb394ff,0x55e5c7].map((color,i)=>{
@@ -142,7 +172,7 @@ export function studio(canvas,axes){
  root.add(wire)
  let yaw,pitch,distance,model,bodies,framing=1,center=0
  function viewpoint(name){
-   ;[yaw,pitch]=({default:[region==='butt'?2.86:region==='both'?2.32:.32,.115],front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],top:[0,1.54]})[name]
+   ;[yaw,pitch]=({default:[region==='butt'?2.86:region==='both'?2.32:region==='full'?.41:.32,.115],front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],top:[0,1.54]})[name]
    distance=1
    cameraUpdate()
  }
@@ -176,9 +206,9 @@ export function studio(canvas,axes){
  }
  viewpoint('default')
  new ResizeObserver(resize).observe(canvas);resize()
- function rebuild(next,surface){
+ function rebuild(next,surface,full=region==='full'){
    upper.reset()
-   bodies=next;model=createSculpture(bodies,surface)
+   bodies=next;model=createSculpture(bodies,surface||(full?prepareSurface(next,true):undefined))
    bodies.forEach((b,i)=>material.uniforms.apex.value[i].fromArray(b.rest,b.tip))
    // Keep the band below the rest surface, including on low-set, fuller shapes.
    let hem=-3.6
@@ -198,19 +228,50 @@ export function studio(canvas,axes){
    wire.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(bodies[0].x.length*2),3))
    wire.geometry.setIndex(ids);wire.frustumCulled=false
  }
- function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia,spread){
+ function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia,hipDrive,phase,pose,q){
+   const full=region==='full'
+   p=gait(p)
+   setLights(p,material.uniforms,camera)
+   if(full&&!avatar)avatar=character(root)
+   if(avatar)avatar.body.visible=full
+   const arms=full?avatar.update(p,pose,phase,time,q):null
+   const scale=full?p.stature/185:1
+   stage.scale.set(scale*(full?p.breadth/100:1),scale,scale)
+   stage.rotation.x=p.beltStride&&lower?-Math.atan(p.incline/100):0
+   stage.updateMatrixWorld(true)
    const item=mesh.visible?outfit(p):null
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
-   const descent=lower&&['squat','lunge'].includes(p.mode)?Math.min(1.6,p.amplitude/100):0
-   const target=(p.mode==='squat' ? .23 : .12)*descent+(lower?(mesh.visible?1.84:1.13):item?.skirt?1.29:1)+.54*range
-   const offset=lower?(mesh.visible?-23:-46)-(p.mode==='squat'?10:4)*descent:item?.skirt?-6.5:0
+   const rig=lower?skeleton(p,phase,pose,pelvis.matrix,hipDrive,q):null
+   const target=(full?3.1*Math.max(1,scale):lower?(mesh.visible?2.55:1.9):item?.skirt?1.29:1)+.54*range
+   const offset=full?-39*scale:lower?(mesh.visible?-50:-73):item?.skirt?-6.5:0
    if(Math.abs(framing-target)>.001||Math.abs(center-offset)>.01){
      center+=.18*(offset-center)
      framing+=.18*(target-framing)
 
      cameraUpdate()
    }
-   base.position.y=lower?-55-22*range-12*descent:-22*range+2.5*center
+   if(rig){
+     ground.matrix.multiplyMatrices(pelvis.matrixWorld,rig.local)
+     skeletonView.update(rig,display.wire,mesh.visible,arms)
+   }else ground.matrix.identity()
+   ground.matrixWorldNeedsUpdate=true
+   const ascending=rig&&p.mode==='stairs'&&p.amplitude>0
+   effects(p,rig,phase)
+   base.visible=!ascending&&!(rig&&p.beltStride)
+   for(const [i,plate] of steps.entries()){
+     plate.visible=!!ascending
+     if(!ascending)continue
+     // Each tread follows the same belt as its supporting foot. Fade
+     // unused treads before recycling them at the top of the flight.
+     const amp=Math.min(1.35,p.amplitude/100)
+     const t=(phase/(4*Math.PI)+1-.36)%.5+(i-2)*.5
+     const step=stairStep(t,amp)
+     plate.position.set(0,rig.floor+step.y-.75,step.z+10)
+     plate.scale.z=amp
+     plate.material.opacity=.84*clamp(Math.min((t+1)*2,(1-t)*3),0,1)*Math.min(1,amp*2)
+   }
+   base.position.y=rig?rig.floor+32:-22*range+2.5*center
+   base.scale.set(rig?1.55:1,1,rig?1.55:1)
    const u=material.uniforms
    u.baseTint.value.fromArray(({jade:[.38,.82,.73],graphite:[.34,.38,.48],clay:[.85,.51,.43]})[p.finish]||[.71,.765,.83])
    u.heat.value=+display.heat;u.cloth.value=item?.id||0;
@@ -224,7 +285,8 @@ export function studio(canvas,axes){
    }
    u.stiffness.value=.9+p.elastic*.024
    wire.visible=display.wire&&mesh.visible
-   mesh.material.transparent=wire.visible
+   hips.material=mesh.material=full&&!display.heat?avatar.skin:material
+   material.transparent=wire.visible
    for(let i=0;i<2;i++){
      const {tip,x,force}=bodies[i],arrow=arrows[i]
      arrow.visible=display.vectors&&mesh.visible
@@ -239,7 +301,8 @@ export function studio(canvas,axes){
        attr.array.set(x,i*x.length);attr.needsUpdate=true
      }
    }
-   if(mesh.visible)model.update(display.heat,pads)
+   if(full)model.geo.attributes.position.array.set(model.geo.attributes.original.array)
+   if(mesh.visible)model.update(display.heat,pads,full?avatar.breathe:null)
    upper.update(model.geo,item,mesh.visible?p:{...p,pasties:''},swing,time,drive,pull?.removal?.lower?null:pull,replay?.top,inertia)
    cage.visible=!!lower&&display.wire
    if(cage.visible){
@@ -248,7 +311,7 @@ export function studio(canvas,axes){
      attr.needsUpdate=true
    }
    seatMesh.visible=!!lower&&!!seat
-   if(seat)seatMesh.position.y=seat-1.5
+   if(seat)seatMesh.position.set(0,seat-1.5,hipDrive.seatZ)
    for(let i=0;i<2;i++){
      const arrow=arrows[i+2]
      arrow.visible=!!lower&&display.vectors
@@ -262,9 +325,10 @@ export function studio(canvas,axes){
    if(lower){
      lower.geo.attributes.position.array.set(lower.geo.attributes.original.array)
      const inverse=mesh.visible?inversePelvis.copy(pelvis.matrix).invert().elements:null
-     lower.update(display.heat,pads,(pos,rest)=>bendLegs(pos,rest,legs,seat,inverse,spread))
+     lower.update(display.heat,pads,(pos,rest)=>bendLegs(pos,rest,legs,seat,inverse,hipDrive.spread,hipDrive.bank,hipDrive.narrow,hipDrive.seatZ,rig))
      bottom.update(lower.geo,p,time,hipInertia?.drive||drive,pull,replay?.bottom,hipInertia,display.heat)
    }
+   handles.update(arms,rig,q)
    renderer.render(scene,camera)
  }
  // Plot a rolling second of torso-relative surface displacement in 3D.
@@ -319,7 +383,8 @@ export function studio(canvas,axes){
    const plane=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),frame.localToWorld(origin.clone()))
    return frame.worldToLocal(pick(e).ray.intersectPlane(plane,new V()))
  }
- return {root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
+ const handles=poseHandles(root,ground,pick,camera)
+ return {handles,root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
    rotate(dx,dy){yaw-=dx*.009;pitch=clamp(pitch+dy*.009,-1.54,1.54);cameraUpdate()},
    zoom(d){distance=clamp(distance*Math.exp(.001*d),.43,1.75);cameraUpdate()}}
 }

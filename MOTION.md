@@ -1,30 +1,79 @@
 # JiggleLab motion measurements
 
+## Walk in heels
+
+![Heel gait from behind, at a rear angle and in profile](docs/media/heels.gif)
+
+The [high-heel gait report](https://github.com/Bindushree01524/Footwear-Gait-Analysis/blob/9988565364267df763db21395cc7e79452920da5/LumbarCompression/data/HighHeels/HH_Report.pdf) reports a 1.16 m stride, 0.57 m mean step, 1.11 s cycle and about 65% stance. The colored knee curves on page 4 peak around 50–55°. The heel height and trial conditions are unclear. We used these as timing and posture targets for the 8 cm setting. At default amplitude the belt travels 1.16 m per stride, up from 0.728 m. The default rate of 1.7 steps/s gives a 1.18 s cycle.
+
+At the 1.06 s comparison stride, the 8 cm gait gives 25.6 mm lateral travel, 19.8 mm vertical travel and 12.5° marker rotation relative to the waist at 12 Hz. These are simulator outputs. The report does not validate tissue movement or the relationship between heel height and step length.
+
+## Joint trajectory comparison
+
+We compared the angle between the rendered thigh and shin with the magnitude of the right knee flexion angle in three motion files. The earlier model used a flat contact phase followed by a single lift pulse. The revised model rolls from heel to forefoot, raises the trailing leg later in running and moves the pelvis back earlier in squats. The errors below are mean absolute differences in degrees at the original sample times.
+
+| Reference | Frames (zero-based) | Earlier | Revised |
+| --- | --- | ---: | ---: |
+| [OpenSim walking](https://raw.githubusercontent.com/opensim-org/opensim-core/main/Applications/Analyze/tests/resources/subject01_walk1_ik.mot) | 12–72 at 60 Hz | 18.52° | 5.90° |
+| [OpenSim running](https://raw.githubusercontent.com/opensim-org/opensim-core/main/Applications/Analyze/tests/resources/subject02_running_arms_ik.mot) | 24–65 at 60 Hz | 8.91° | 4.46° |
+| [OpenCap squat](https://raw.githubusercontent.com/opencap-org/opencap-processing/main/Moco/exampleSquat/squats1_videoAndMocap.mot) | 163–307 at 100 Hz | 33.60° | 5.37° |
+
+![Knee flexion from recordings compared with simulated knee angles](docs/media/gait-comparison.svg)
+
+At the beginning of the walking clip the simulated knee is more flexed than in the recording. During running, the first knee bend peaks earlier and lower. The model also sinks farther and slightly earlier during the squat.
+
+Download the linked files under the names used below and run the comparison from the project root. To recreate the chart, append `--svg > docs/media/gait-comparison.svg` to the command.
+
+```sh
+node tools/compare-gait.mjs .research/walk.mot .research/run.mot .research/squat.mot
+```
+
+The script matches cadence and interpolates the fifth simulated cycle. Heel marker minima approximate contact. The walking clip ends before the next right contact, so the estimated period is twice the 38 frames between sides. The run spans 42 frames and the squat spans 145 frames between near-upright positions. There is no per-frame time warping. These recordings informed tuning, so the errors describe agreement with these examples only. OpenSim joint coordinates and the three-dimensional angle between the two simulated segments also differ in definition.
+
+We inspected [OpenCap video and skeleton frames](https://github.com/opencap-org/opencap-core/blob/main/media/cut_fastAndSlow.gif) for weight transfer and [exercise photos](https://github.com/yuhonas/free-exercise-db/tree/main/exercises) for lunges, step-ups, hip hinges and squats. These are qualitative references. The other modes have no matched capture comparison.
+
+## Leg angles
+
+The measurement script reports three angles in degrees. `flex` is the control curve for tissue deformation. `solvedFlex` measures the sagittal projection of the thigh in the pelvis frame after fitting the leg to the foot target. `kneeFlex` measures the angle between thigh and shin, with zero at full extension. Negative hip angles indicate extension.
+
+| Motion | Tissue input | Solved hip | Solved knee |
+| --- | ---: | ---: | ---: |
+| Flat walk | −10.1 to 29.7 | −12.5 to 35.1 | 7.0 to 63.5 |
+| Heels, 8 cm | −4.7 to 25.8 | −5.9 to 33.3 | 5.0 to 53.5 |
+| Run | −6.6 to 48.1 | −20.7 to 52.5 | 11.3 to 106.8 |
+| Squat | 0.5 to 102.1 | 3.2 to 90.2 | 6.2 to 87.4 |
+
+These ranges use the fixed cadences in the hip comparison below. The squat now uses an earlier forward hinge and less knee flexion. Its hip angle still falls about 12° short of the deep squat reference. The tissue inputs are separate control signals.
+
 ## Hip motion
 
 ![Walking from behind, running from a rear angle and squatting in profile](docs/media/hip-motion.gif)
 
-The preview uses sportswear and the Brazilian profile. The table uses the **unclothed model** to isolate the tissue response. Run `node tools/measure-hips.mjs` for the current numbers. The earlier column uses the default geometry and solver from commit `ef28cc2`. Both the shape and the dynamics changed.
+The two-second preview uses the Brazilian profile with sportswear at 2 steps/s flat walking, 3 steps/s running and 0.5 squats/s. For comparison, run `node tools/measure-hips.mjs`. It measures the model without clothing to isolate the tissue response. The previous column uses commit `c9a18ef`. Both versions use the same sliders. The new profile places the surface landmarks closer together, so the changes reflect both shape and dynamics.
 
-| Measurement | Earlier | Brazilian default | Published comparison |
+| Measurement | Previous | Current Brazilian | Published comparison |
 | --- | ---: | ---: | ---: |
-| Walk · lateral travel relative to waist, 12 Hz | 29.2 mm | 10.5 mm | 10.8 mm |
-| Walk · vertical travel relative to waist, 12 Hz | 20.2 mm | 17.4 mm | 17.3 mm |
-| Walk · peak hip flexion | 17.2° | 29.7° | 29.6° |
-| Run · maximum extension | 21.9° | 6.6° | about 7° |
-| Squat · peak hip flexion | 58.8° | 102.1° | 102.4° |
-| Squat · maximum anterior tilt | 19.4° | 10.6° | 10.7° |
-| Squat · maximum posterior tilt | 0° | 10.7° | 10.8° |
+| Walk · lateral travel relative to waist, 12 Hz | 10.53 mm | 10.77 mm | 10.8 mm |
+| Walk · vertical travel relative to waist, 12 Hz | 17.36 mm | 17.29 mm | 17.3 mm |
+| Walk · marker line rotation, peak to peak, 12 Hz | 6.00° | 11.61° | 13.8° |
+| Walk · peak hip flexion input | 29.7° | 29.7° | 29.6° |
+| Run · maximum extension input | 6.6° | 6.6° | about 7° |
+| Squat · peak hip flexion input | 102.1° | 102.1° | 102.4° |
+| Squat · maximum anterior tilt | 10.6° | 24.7° | 10.7° |
+| Squat · maximum posterior tilt | 10.7° | 0° | 10.8° |
 
 The test uses a 120 Hz solver with 100% amplitude and speed. It discards four cycles and samples the fifth. A stride is two footfalls. Walk uses a 1.06 s stride for the paper comparison, run uses 2.6 steps/s and squat uses 0.45 repetitions/s. The UI starts at 1.7 steps/s for walking.
 
-- **Walk.** [The walking study](https://www.jstage.jst.go.jp/article/fiber1944/41/1/41_1_T43/_pdf/-char/en) filmed 15 participants in close-fitting garments from behind. We subtract a posterior waist point from each surface marker and average peak-to-peak ranges across sides and all ten sampling offsets at 12 Hz. At full solver rate the new excursions are 10.7 and 18.0 mm. The in-app graph uses the moving pelvis frame and therefore shows smaller values. The line connecting the markers still rotates less than reported, about 6° peak to peak versus 13.8° in section 3.6. Marker spacing and body proportions differ.
-- **Run.** [Figure 5 of A Little Bit Faster](https://pure.roehampton.ac.uk/ws/files/860085/A_little_bit_faster_Lower_extremity_joint_kinematics_and_kinetics_as_recreational_runners_achieve_faster_speeds.pdf#page=5) informed the hip angle curve near 3 m/s. The model peaks around 40° flexion in early stance and 48° in swing. The gait clock places contact at 34% of the internal cycle for one leg and half a cycle later for the other. The load peak follows contact by about 4% of a cycle. [Intramuscular EMG measurements](https://pubmed.ncbi.nlm.nih.gov/32563058/) support the stance-phase emphasis. The load curve is a control signal, not a recorded EMG trace. Cadence does not determine an exact treadmill speed.
-- **Squat.** [Radiographic measurements of six participants](https://pubmed.ncbi.nlm.nih.gov/25506056/) informed the walking and squat angles. Hip flexion peaks on either side of the deepest position as the pelvis rolls back. Angle extrema are tuning targets, not a fit to the full time history. A reciprocal depth scale approximates bulk redistribution during flexion. Local mesh constraints and the leg blend can change the final volume.
+- **Walk.** [The walking study](https://www.jstage.jst.go.jp/article/fiber1944/41/1/41_1_T43/_pdf/-char/en) filmed 15 participants in close-fitting garments from behind. We subtract a posterior waist point from each surface marker and average peak-to-peak ranges across sides and all ten sampling offsets at 12 Hz. The full-rate ranges are 10.9 mm, 17.7 mm and 11.99°. The positive angle peak moved from 70% to 49% of the stride, about 13% of a stride after contact on that side. The timing is procedural. For the angle in section 3.6 the model still falls short. With roughly 163 mm separating the markers, a symmetric ±6.9° would require a height difference of about 20 mm at the peak. Increasing roll alone would compromise the vertical travel comparison. The Classic preset gives 12.02 mm, 14.84 mm and 11.13° at 12 Hz.
+- **Local motion.** The in-app graph uses the moving pelvis frame. Its vertical surface excursions at the test settings changed from 8.2 to 7.1 mm walking, 34.3 to 32.3 mm running and 7.5 to 9.0 mm squatting. These are predictions. In the measurement output, `markerAngle12HzDeg` and `markerAngleRangeDeg` are peak-to-peak rotations at 12 Hz and solver rate respectively. The older `slope` field is half the full-rate range.
+- **Run.** [Figure 5 of A Little Bit Faster](https://pure.roehampton.ac.uk/ws/files/860085/A_little_bit_faster_Lower_extremity_joint_kinematics_and_kinetics_as_recreational_runners_achieve_faster_speeds.pdf#page=5) informed the hip angle curve near 3 m/s. The tissue control curve peaks around 40° flexion in early stance and 48° in swing. The gait clock places contact at 34% of the internal cycle for one leg and half a cycle later for the other. The load peak follows contact by about 4% of a cycle. [Intramuscular EMG measurements](https://pubmed.ncbi.nlm.nih.gov/32563058/) support the stance-phase emphasis. The load curve is a control signal, not a recorded EMG trace. Cadence does not determine an exact treadmill speed.
+- **Squat.** [Radiographic measurements of six participants](https://pubmed.ncbi.nlm.nih.gov/25506056/) informed the walking and squat angles. The flexion input peaks on either side of the deepest position as the pelvis rolls back. Angle extrema are tuning targets, not a fit to the full time history. A reciprocal depth scale approximates bulk redistribution during flexion. Local mesh constraints and the leg blend can change the final volume.
 
 These are tuning targets. No independent 3D soft-tissue data were available for the running or squat comparisons. Garment support, surface landmarks, camera projection and participant differences limit the comparison. The remaining sections concern the original chest simulator.
 
 ## Conditions
+
+The comparisons below use the original fixed presets. Full body reuses their leg trajectories and adds procedural arm swing, breathing and head motion. Treadmill speed in km/h equals stride length in cm times steps per second times 0.018. Its belt and planted foot use the same phase. The upper-limb animations, incline response and transition to running at 7.5 km/h are visual approximations without independent motion-capture validation.
 
 After installing dependencies, run `node tools/measure.mjs`. To inspect the motion in the browser, reset settings, select a movement and wait at least six seconds. Switch axes with X, Y and Z below the chart. For a supported comparison, select the sports bra and wait for a steady cycle again.
 

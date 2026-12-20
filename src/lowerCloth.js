@@ -9,7 +9,7 @@ const waist=name=>({thong:-27,briefs:-25,dress:-13.7,suit:-14.4,leggings:-19,jea
 export function lowerPattern(name){
   return (u,y,z)=>{
     const x=Math.abs(u),top=waist(name)-y
-    let hem=y+({sport:52,shorts:58,leggings:81,jeans:81,rubber:54}[name]||48)
+    let hem=y+({sport:52,shorts:58,leggings:120,jeans:121,rubber:54}[name]||48)
     if(['suit','briefs','thong'].includes(name)){
       const rear=z<0,thong=name==='thong'
       hem=Math.max(y+(rear&&!thong?47:45)-x*(rear&&!thong?.49:thong?2.1:.97),
@@ -118,7 +118,10 @@ export function lowerClothing(root){
       const stripe=(name==='sport'||name==='leggings')&&x>12&&Math.abs(z)<1
       const seam=band<.72||Math.abs(y-waist(name)+2.1)<.23
       const denim=name==='jeans'?.14*Math.sin(x*8+y*6):0
-      const light=(stripe?1.72:seam?.54:1)+denim
+      const panel=name==='leggings'&&y<-24&&x>14
+      const piping=panel&&Math.abs(Math.abs(z)-2.3-.6*Math.sin(y*.12))<.25
+      const knit=name==='leggings'?.024*Math.cos(3*x-4*y):0
+      const light=(piping?2.1:stripe?1.72:seam?.54:panel?.82:1)+denim+knit
       if(heat)color.setXYZ(i,.1+stress,.67-.36*stress,.85-.68*stress)
       else color.setXYZ(i,light,light,light)
     }
