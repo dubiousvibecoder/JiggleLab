@@ -1,3 +1,4 @@
+import {HipLayers} from './dynamics.js'
 import {outfit,garmentWeights} from './wardrobe.js'
 import {restraint} from './fasteners.js'
 
@@ -124,6 +125,7 @@ export class Tissue {
     this.tip=3*(L*plane+Math.floor(N/2)*(row+1))
     this.mean=[0,0,0]
     this.force=[0,0,0]
+    if(form.rear)this.layers=new HipLayers()
     this.slide=new Float64Array(3)
     this.slideSpeed=new Float64Array(3)
     this.offset=x.slice().fill(0)
@@ -138,6 +140,7 @@ export class Tissue {
   }
 
   resetSlide(){
+    this.layers?.reset()
     this.slide.fill(0);this.slideSpeed.fill(0)
     this.offset.fill(0);this.offsetSpeed.fill(0)
   }
@@ -190,6 +193,7 @@ export class Tissue {
     const dt2=dt*dt
     const {offset,offsetSpeed,slide,mobility}=this
     const collective=this.advanceSlide(dt,p,rotation,stiff,support)
+    if(form.rear)this.layers.step(dt,p,collective,support,form.side,stiff)
     // Hip flexion stretches the posterior envelope over the femur.
     // A reciprocal depth scale redistributes bulk into width and length.
     // The attachment stays fixed and the material solver handles local strain.
@@ -198,22 +202,38 @@ export class Tissue {
     const retract=1-1/((1+widen)*(1+lengthen))
     prev.set(x)
     for(let a=0;a<x.length;a+=3){
-      let dx=0,dy=0,dz=0
+      let dx=0,dy=0,dz=0,band=0,blend=0,outerWeight=0
       if(form.rear){
         const height=clamp((rest[a+1]-form.y)/form.h,-1,1)
         // Load shortens and thickens the upper, lateral region most.
         // Inferior fibres track the thigh more closely through swing.
         const outer=(form.side*rest[a]-form.c)/form.r
+        band=height
+        const depth=clamp((-rest[a+2]-6)/form.d,0,1)
+        outerWeight=clamp((depth-.5+p.fat*.006)*1.6,0,1)
+        blend=(p.layerMotion??100)*.0016*(.64+.72*outerWeight)
         const contraction=p.activation*(1+.42*height+.28*outer)
         dx=widen*(rest[a]-form.side*form.c*.46)+form.side*.19*contraction
         dy=(rest[a+1]-form.y)*lengthen-(.43-.38*height)*p.flex-.46*p.stretchHip+.47*contraction
         dz=(-rest[a+2]-6)*retract-.46*contraction
+        // Approximate the posterior thigh as a capsule. Only correct
+        // additional compression beyond the overlap in the neutral pose.
+        if(height<-.2&&p.flex<0){
+          const below=-39-rest[a+1],back=-rest[a+2]
+          const along=below*Math.sqrt(1-p.flex*p.flex)-p.flex*back
+          const radius2=(rest[a]-form.side*form.c)**2+below*below+back*back
+          const neutral=Math.min(10.5,Math.sqrt(radius2-Math.max(0,below)**2))
+          const gap=Math.sqrt(Math.max(0,radius2-Math.max(0,along)**2))
+          const push=Math.max(0,neutral-gap)*(-height-.2)*.55
+          dy+=.38*push;dz-=push
+        }
       }
       for(let q=0;q<3;q++){
         const i=a+q
         x[i]-=offset[i]
         vel[i]-=offsetSpeed[i]
-        const next=mobility[a]*(slide[q]+(q===0?dx:q===1?dy:dz))
+        const shear=blend?blend*(this.layers.sample(band,outerWeight,q)-slide[q]):0
+        const next=mobility[a]*(slide[q]+shear+(q===0?dx:q===1?dy:dz))
         offsetSpeed[i]=(next-offset[i])/dt
         offset[i]=next
       }

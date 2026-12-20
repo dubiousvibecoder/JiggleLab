@@ -6,7 +6,7 @@
 
 The [high-heel gait report](https://github.com/Bindushree01524/Footwear-Gait-Analysis/blob/9988565364267df763db21395cc7e79452920da5/LumbarCompression/data/HighHeels/HH_Report.pdf) reports a 1.16 m stride, 0.57 m mean step, 1.11 s cycle and about 65% stance. The colored knee curves on page 4 peak around 50–55°. The heel height and trial conditions are unclear. We used these as timing and posture targets for the 8 cm setting. At default amplitude the belt travels 1.16 m per stride, up from 0.728 m. The default rate of 1.7 steps/s gives a 1.18 s cycle.
 
-At the 1.06 s comparison stride, the 8 cm gait gives 25.6 mm lateral travel, 19.8 mm vertical travel and 12.5° marker rotation relative to the waist at 12 Hz. These are simulator outputs. The report does not validate tissue movement or the relationship between heel height and step length.
+At the 1.06 s comparison stride, the 8 cm gait gives 25.7 mm lateral travel, 20.0 mm vertical travel and 12.5° marker rotation relative to the waist at 12 Hz. These are simulator outputs. The report does not validate tissue movement or the relationship between heel height and step length.
 
 ## Joint trajectory comparison
 
@@ -54,8 +54,8 @@ The two-second preview uses the Brazilian profile with sportswear at 2 steps/s f
 | Measurement | Previous | Current Brazilian | Published comparison |
 | --- | ---: | ---: | ---: |
 | Walk · lateral travel relative to waist, 12 Hz | 10.53 mm | 10.77 mm | 10.8 mm |
-| Walk · vertical travel relative to waist, 12 Hz | 17.36 mm | 17.29 mm | 17.3 mm |
-| Walk · marker line rotation, peak to peak, 12 Hz | 6.00° | 11.61° | 13.8° |
+| Walk · vertical travel relative to waist, 12 Hz | 17.36 mm | 17.49 mm | 17.3 mm |
+| Walk · marker line rotation, peak to peak, 12 Hz | 6.00° | 11.69° | 13.8° |
 | Walk · peak hip flexion input | 29.7° | 29.7° | 29.6° |
 | Run · maximum extension input | 6.6° | 6.6° | about 7° |
 | Squat · peak hip flexion input | 102.1° | 102.1° | 102.4° |
@@ -64,12 +64,27 @@ The two-second preview uses the Brazilian profile with sportswear at 2 steps/s f
 
 The test uses a 120 Hz solver with 100% amplitude and speed. It discards four cycles and samples the fifth. A stride is two footfalls. Walk uses a 1.06 s stride for the paper comparison, run uses 2.6 steps/s and squat uses 0.45 repetitions/s. The UI starts at 1.7 steps/s for walking.
 
-- **Walk.** [The walking study](https://www.jstage.jst.go.jp/article/fiber1944/41/1/41_1_T43/_pdf/-char/en) filmed 15 participants in close-fitting garments from behind. We subtract a posterior waist point from each surface marker and average peak-to-peak ranges across sides and all ten sampling offsets at 12 Hz. The full-rate ranges are 10.9 mm, 17.7 mm and 11.99°. The positive angle peak moved from 70% to 49% of the stride, about 13% of a stride after contact on that side. The timing is procedural. For the angle in section 3.6 the model still falls short. With roughly 163 mm separating the markers, a symmetric ±6.9° would require a height difference of about 20 mm at the peak. Increasing roll alone would compromise the vertical travel comparison. The Classic preset gives 12.02 mm, 14.84 mm and 11.13° at 12 Hz.
-- **Local motion.** The in-app graph uses the moving pelvis frame. Its vertical surface excursions at the test settings changed from 8.2 to 7.1 mm walking, 34.3 to 32.3 mm running and 7.5 to 9.0 mm squatting. These are predictions. In the measurement output, `markerAngle12HzDeg` and `markerAngleRangeDeg` are peak-to-peak rotations at 12 Hz and solver rate respectively. The older `slope` field is half the full-rate range.
+- **Walk.** [The walking study](https://www.jstage.jst.go.jp/article/fiber1944/41/1/41_1_T43/_pdf/-char/en) filmed 15 participants in close-fitting garments from behind. We subtract a posterior waist point from each surface marker and average peak-to-peak ranges across sides and all ten sampling offsets at 12 Hz. The full-rate ranges are 10.9 mm, 17.9 mm and 12.08°. The positive angle peak moved from 70% to 49% of the stride, about 13% of a stride after contact on that side. The timing is procedural. For the angle in section 3.6 the model still falls short. With roughly 163 mm separating the markers, a symmetric ±6.9° would require a height difference of about 20 mm at the peak. Increasing roll alone would compromise the vertical travel comparison. The Classic preset gives 11.99 mm, 15.02 mm and 11.21° at 12 Hz.
+- **Local motion.** The in-app graph uses the moving pelvis frame. Its vertical surface excursions at the test settings changed from 8.2 to 7.2 mm walking, 34.3 to 33.0 mm running and 7.5 to 9.1 mm squatting. These are predictions. In the measurement output, `markerAngle12HzDeg` and `markerAngleRangeDeg` are peak-to-peak rotations at 12 Hz and solver rate respectively. The older `slope` field is half the full-rate range.
 - **Run.** [Figure 5 of A Little Bit Faster](https://pure.roehampton.ac.uk/ws/files/860085/A_little_bit_faster_Lower_extremity_joint_kinematics_and_kinetics_as_recreational_runners_achieve_faster_speeds.pdf#page=5) informed the hip angle curve near 3 m/s. The tissue control curve peaks around 40° flexion in early stance and 48° in swing. The gait clock places contact at 34% of the internal cycle for one leg and half a cycle later for the other. The load peak follows contact by about 4% of a cycle. [Intramuscular EMG measurements](https://pubmed.ncbi.nlm.nih.gov/32563058/) support the stance-phase emphasis. The load curve is a control signal, not a recorded EMG trace. Cadence does not determine an exact treadmill speed.
 - **Squat.** [Radiographic measurements of six participants](https://pubmed.ncbi.nlm.nih.gov/25506056/) informed the walking and squat angles. The flexion input peaks on either side of the deepest position as the pelvis rolls back. Angle extrema are tuning targets, not a fit to the full time history. A reciprocal depth scale approximates bulk redistribution during flexion. Local mesh constraints and the leg blend can change the final volume.
 
-These are tuning targets. No independent 3D soft-tissue data were available for the running or squat comparisons. Garment support, surface landmarks, camera projection and participant differences limit the comparison. The remaining sections concern the original chest simulator.
+These are tuning targets. No independent 3D soft-tissue data were available for the running or squat comparisons. Garment support, surface landmarks, camera projection and participant differences limit the comparison.
+
+### Layer motion comparison
+
+The table compares the Brazilian profile at commit `b52cc7b` with the coupled layers at their defaults. Both runs use the fifth cycle, no clothing, a 120 Hz solver and the cadences above. The heels test uses the same stride time as flat walking with an 8 cm heel. Vertical range averages the two peak-to-peak excursions relative to the pelvis. Coordinate RMSE compares the two versions at matching times, pooling both sides and all three axes after subtracting each settled position.
+
+| Motion | Previous vertical range | Current vertical range | Coordinate RMSE between versions |
+| --- | ---: | ---: | ---: |
+| Flat walk | 7.13 mm | 7.23 mm | 0.09 mm |
+| Walk in heels | 5.67 mm | 5.86 mm | 0.07 mm |
+| Run | 32.32 mm | 32.96 mm | 0.33 mm |
+| Squat | 9.00 mm | 9.06 mm | 0.11 mm |
+
+For flat walking relative to the waist at 12 Hz, vertical travel moved from 17.29 to 17.49 mm, slightly farther from the published 17.3 mm. Rotation moved from 11.61° to 11.69°, slightly closer to 13.8°. The small differences between model versions provide no independent validation of the layer parameters.
+
+The remaining sections concern the original chest simulator.
 
 ## Conditions
 

@@ -1,3 +1,5 @@
+import {characterPanel} from './characterPanel.js'
+import {menus,palettes} from './appearance.js'
 import {combined} from './settings.js'
 import {Spline,MoveHorizontal,Pin,createElement,Bookmark,ChevronDown,CircleHelp,Box,Orbit,Move,Hand,HandGrab,Pointer,Scan,RotateCcw,Pause,Play,StepForward,Repeat2,PanelRight,SlidersHorizontal,Activity,Layers,Shirt,Dna,Earth,Cpu,ChartSpline,Maximize2,Minus,X,Trash2,Volleyball,Waypoints,Flame,Move3d,PersonStanding,Footprints,Plus,Square} from 'lucide'
 import {regions,bottoms,finishes,ranges,modes,sections,initial,presets} from './settings.js'
@@ -25,7 +27,10 @@ export function ui(p,change,apply,phone){
  const settings=$('settings')
  const choices=items=>Object.entries(items).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')
  $('region').innerHTML=choices(regions)
+ const names={hairstyle:'Hairstyle',locationSet:'Room',mirror:'Mirror',shadows:'Shadows'}
  function field(key){
+   if(Object.hasOwn(palettes,key))return '<label class="row switch tintRow">'+palettes[key]+'<input type="color" id="'+key+'"></label>'
+   if(Object.hasOwn(menus,key))return '<label class="menuLine">'+names[key]+'<select id="'+key+'">'+choices(menus[key])+'</select></label>'
    if(key==='bottomTint')return '<label class="row switch tintRow">Bottom color<input type="color" id="bottomTint"></label>'
    if(key==='bottom'||key==='finish')return '<label class="select mode"><select id="'+key+'" aria-label="'+(key==='bottom'?'Lower clothing':'Model finish')+'">'+choices(key==='bottom'?bottoms:finishes)+'</select><i data-i="down"></i></label>'
    if(key==='censor')return '<label class="row switch">Censorship<input id="censor" type="checkbox" checked></label>'
@@ -46,7 +51,7 @@ export function ui(p,change,apply,phone){
    details.open=i<2||title==='Tissue properties'
    if(['Butt geometry','Butt tissue','Pelvis','Lower clothing'].includes(title))details.dataset.zone='lower'
    if(['Tissue properties','Geometry','Anatomy','Clothing'].includes(title))details.dataset.zone='upper'
-   if(title==='Character')details.dataset.zone='full'
+   if(['Character','Face & hair','Scene & camera'].includes(title))details.dataset.zone='full'
    if(symbol==='shirt')details.dataset.group='clothes'
    if(symbol==='hand')details.dataset.group='contact'
    const head='<summary><i data-i="'+symbol+'"></i>'+title+'<i data-i="down"></i></summary>'
@@ -56,6 +61,16 @@ export function ui(p,change,apply,phone){
    settings.append(details)
    details.ontoggle=()=>{if(i>1&&details.open&&details.matches(':focus-within'))details.scrollIntoView({block:'nearest',behavior:'smooth'})}
  })
+ // Keep the character tools above the open geometry groups.
+ const character=$('stature').closest('details')
+ const sizing=settings.querySelector('.sizing')
+ sizing.before(character,$('jaw').closest('details'),$('locationSet').closest('details'))
+ characterPanel(character,p,values=>{
+   if(!change('region'))return
+   apply({...p,...values})
+   sync()
+   notice('Character loaded')
+ },notice)
  const modeRow=$('mode').closest('label')
  modeRow.insertAdjacentHTML('afterend',`<div id="gyroPanel" hidden>
    <p role="status"></p><div class="row"><button class="box" id="enableGyro">Enable motion</button><button class="box" id="recenter" disabled>Recenter</button></div>
@@ -105,11 +120,16 @@ export function ui(p,change,apply,phone){
  function sync(){
    const lower=p.region!=='breasts',upper=p.region!=='butt'
    $('region').value=p.region
+   $('portraitOption').hidden=p.region!=='full'
    document.body.dataset.region=p.region
    $('trace').hidden=!combined(p.region)
    $('bottom').value=p.bottom
    $('bottomTint').value=p.bottomTint
    $('finish').value=p.finish
+   for(const key of [...Object.keys(menus),...Object.keys(palettes)])$(key).value=p[key]
+   $('focusDepth').closest('label').hidden=!p.aperture
+   $('scattering').closest('label').hidden=p.region!=='full'
+   $('hairMotion').closest('label').hidden=p.hairstyle==='bun'
    settings.querySelector('.sizing').hidden=!upper
    for(const d of settings.querySelectorAll('[data-zone]'))d.hidden=d.dataset.zone==='full'?p.region!=='full':d.dataset.zone==='upper'?!upper:!lower
    const extended=combined(p.region)&&p.cloth&&[6,7,8].includes(outfits[p.garment]?.id)
@@ -207,6 +227,7 @@ export function ui(p,change,apply,phone){
    <p><strong>Model</strong> · Rotate the model (1) or move the torso (2). With Move selected, hold Shift to rotate or scroll to adjust depth. Press R to restart.</p>
    <p><strong>Touch</strong> · Drag with one finger to use a tool. Orbit with two fingers or pinch to zoom. Tap the pin before a grab to hold it. Tap × to release.</p>
    <p><strong>Gyroscope</strong> · Choose Gyroscope under Motion, hold your phone steady and tap Enable motion. Tilt or move the phone. Tap Recenter to set a new neutral pose.</p>
+   <p><strong>Character</strong> · Pick a build or import a saved character. Choose Portrait in the camera menu while editing Face &amp; hair. Scene &amp; camera adds a room, mirror, shadows and depth of field.</p>
    <p><strong>Full body</strong> · Use Pose studio to drag wrists and ankles. Set keys at different times, then choose Loop. Use Motion → Treadmill for belt speed and incline.</p>
    <p><strong>Compare &amp; video</strong> · Open B for independent settings, or sync motion to A. Record video saves the scene locally. The red player button stores a separate replay in memory.</p>
    <p><strong>Share</strong> · Presets → Copy link shares your current settings. Recordings, sensor data and permissions stay on your device. Shared links open with censorship on.</p>

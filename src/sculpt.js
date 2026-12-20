@@ -223,7 +223,7 @@ export function surfaceMarker(body,{ids,starts,influence,coeff},positions){
     return v
   }
 }
-export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface(bodies)){
+export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface(bodies),full=false){
   const geo=new T.BufferGeometry()
   geo.setIndex(new T.BufferAttribute(faces,1))
   geo.setAttribute('position',new T.BufferAttribute(positions,3))
@@ -233,7 +233,7 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
   const pos=geo.attributes.position,rest=pos.array.slice(),strain=new Float32Array(rest.length/3)
   geo.setAttribute('original',new T.BufferAttribute(rest,3))
   geo.setAttribute('strain',new T.BufferAttribute(strain,1))
-  const normals=bodies[0].form.rear?hipNormals(geo):normalUpdater(geo,bindings)
+  const normals=bodies[0].form.rear||full?surfaceNormals(geo):normalUpdater(geo,bindings)
   bodies.forEach((body,i)=>{body.marker=surfaceMarker(body,bindings[i],rest)})
   function update(heat,pads=[],deform){
     for(let b=0;b<2;b++){
@@ -276,7 +276,8 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
 
 // The entire lower mesh articulates. Average over one ring to avoid
 // diagonal bands from uneven surface-net cells under the studio lights.
-function hipNormals(geo){
+function surfaceNormals(geo){
+  // Full-body shaping moves vertices outside the tissue bindings.
   const n=geo.attributes.normal.array,faces=geo.index.array,avg=n.slice()
   return ()=>{
     clothNormals(geo)

@@ -35,7 +35,8 @@ void main(){
     vec3 cool=mix(vec3(.13,.34,.68),vec3(.13,.88,.73),smoothstep(0.,.12,load));
     color=mix(color,mix(cool,vec3(1.,.22,.11),smoothstep(.12,.45,load)),.78);
   }
-  gl_FragColor=vec4(color,1.);
+  gl_FragColor=sRGBTransferEOTF(vec4(color,1.));
+  #include <colorspace_fragment>
 }`
 const patchShader=`
 varying vec3 N,V,P;
@@ -47,7 +48,8 @@ void main(){
   float shine=pow(max(0.,dot(n,normalize(key+v))),29.);
   float trim=1.-smoothstep(.045,.105,abs(border-.12));
   vec3 dye=mix(color,mix(color,vec3(.99,.83,.56),.85),.82*trim);
-  gl_FragColor=vec4(dye*light+.32*shine,1.);
+  gl_FragColor=sRGBTransferEOTF(vec4(dye*light+.32*shine,1.));
+  #include <colorspace_fragment>
 }`
 
 export function setTint(v,color){
@@ -57,10 +59,31 @@ export function setTint(v,color){
 
 // Render the fabric from both sides. Skirt and bodice have independent
 // lattices anchored at the waist, where the waistband overlaps the seam.
+// Keep the garment pattern in rest coordinates, then let the standard
+// lighting model shade the dye, including shadows and cloth sheen.
+function physicalCloth(uniforms){
+  const cloth=new T.MeshPhysicalMaterial({side:T.DoubleSide,sheen:.32,sheenColor:0x6893a0,sheenRoughness:.68})
+  cloth.onBeforeCompile=shader=>{
+    for(const k of ['cloth','hem','tint','apex'])shader.uniforms[k]=uniforms[k]
+    const coords='varying vec3 restPoint; varying float border;\n'
+    shader.vertexShader=coords+'attribute vec3 original; attribute float edge;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        restPoint=original; border=edge;`)
+    shader.fragmentShader=coords+'#define LAB_ALBEDO\n'+finish+
+      shader.fragmentShader.replace('#include <color_fragment>',`
+        vec3 axis=vec3(0.,0.,1.);
+        vec3 dye=garmentColor(restPoint,axis,axis,axis,border);
+        diffuseColor.rgb=sRGBTransferEOTF(vec4(dye,1.)).rgb*(.76+.24*smoothstep(.04,.28,border));
+      `)
+  }
+  return cloth
+}
+
 export function layers(root,uniforms){
   const skirt=makeSkirt(root,uniforms.heat)
   const patchColor=new T.Vector3()
   const outer=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({side:T.DoubleSide,uniforms,vertexShader,fragmentShader}))
+  const patterned=outer.material,physical=physicalCloth(uniforms)
   const patches=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({vertexShader,fragmentShader:patchShader,uniforms:{color:{value:patchColor}}}))
   patches.material.side=T.DoubleSide
   const along=new T.Vector3(),up=new T.Vector3(),out=new T.Vector3(),basis=new T.Matrix4()
@@ -114,6 +137,11 @@ export function layers(root,uniforms){
     decals(source,p,action)
     for(const b of buckles)b.visible=false
     outer.visible=!!item
+    outer.material=p.region==='full'&&!uniforms.heat.value?physical:patterned
+    if(item&&outer.material===physical){
+      physical.roughness=item.id===8||item.id===9?.23:item.id===6?.42:.76
+      physical.sheenColor.set(p.tint)
+    }
     if(item!==active){
       active=item
       outer.geometry.dispose()

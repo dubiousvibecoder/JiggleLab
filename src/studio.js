@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {rooms} from './rooms.js'
+import {lens} from './lens.js'
+import {contour,proportions} from './appearance.js'
 import {poseHandles} from './handles.js'
 import {lights,floorEffects} from './stage.js'
 import {character} from './character.js'
@@ -82,7 +85,8 @@ const material=new T.ShaderMaterial({
    ao-=.42*exp(-sq(x/2.2)-sq((y+38.)/9.))*smoothstep(7.,12.,-z);
    color*=ao;
    if(heat>.5)color=mix(color*.59,spectrum(stress*stiffness)*(.54+.46*diff),smoothstep(.001,.063,stress));
-   gl_FragColor=vec4(color,1.);
+   gl_FragColor=sRGBTransferEOTF(vec4(color,1.));
+   #include <colorspace_fragment>
  }`
 })
 
@@ -155,7 +159,8 @@ export function studio(canvas,axes){
    return plate
  })
  ground.add(base)
- const setLights=lights(scene),effects=floorEffects(ground)
+ const setLights=lights(scene,renderer),effects=floorEffects(ground)
+ const room=rooms(ground),render=lens(renderer)
  const stage=new T.Group()
  stage.add(root)
  scene.add(stage,ground,skeletonView.helper)
@@ -170,17 +175,21 @@ export function studio(canvas,axes){
  const wire=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x64ffe1,transparent:true,opacity:.59,depthTest:false}))
  wire.renderOrder=1
  root.add(wire)
- let yaw,pitch,distance,model,bodies,framing=1,center=0
+ let yaw,pitch,distance,model,bodies,framing=1,center=0,portrait=false
+ const aim=new V()
  function viewpoint(name){
-   ;[yaw,pitch]=({default:[region==='butt'?2.86:region==='both'?2.32:region==='full'?.41:.32,.115],front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],top:[0,1.54]})[name]
+   portrait=name==='portrait'
+   ;[yaw,pitch]=({portrait:[.18,.035],default:[region==='butt'?2.86:region==='both'?2.32:region==='full'?.41:.32,.115],front:[0,0],side:[Math.PI/2,0],back:[Math.PI,0],top:[0,1.54]})[name]
    distance=1
    cameraUpdate()
  }
  function cameraUpdate(){
    const room=clamp(1-114/Math.max(canvas.clientHeight,1),.52,.8)
-   const r=Math.max(178*framing*.8/room,137/camera.aspect)*distance
-   camera.position.set(Math.sin(yaw)*Math.cos(pitch)*r,Math.sin(pitch)*r-2.6+center,Math.cos(yaw)*Math.cos(pitch)*r)
-   camera.lookAt(0,-2.6+center,0)
+   if(portrait)aim.set(0,36,0).applyMatrix4(root.matrixWorld)
+   else aim.set(0,-2.6+center,0)
+   const r=(portrait?Math.max(124,84/camera.aspect):Math.max(178*framing*.8/room,137/camera.aspect))*distance
+   camera.position.set(Math.sin(yaw)*Math.cos(pitch)*r,Math.sin(pitch)*r,Math.cos(yaw)*Math.cos(pitch)*r).add(aim)
+   camera.lookAt(aim)
    camera.updateMatrixWorld()
    drawAxes()
  }
@@ -208,7 +217,7 @@ export function studio(canvas,axes){
  new ResizeObserver(resize).observe(canvas);resize()
  function rebuild(next,surface,full=region==='full'){
    upper.reset()
-   bodies=next;model=createSculpture(bodies,surface||(full?prepareSurface(next,true):undefined))
+   bodies=next;model=createSculpture(bodies,surface||(full?prepareSurface(next,true):undefined),full)
    bodies.forEach((b,i)=>material.uniforms.apex.value[i].fromArray(b.rest,b.tip))
    // Keep the band below the rest surface, including on low-set, fuller shapes.
    let hem=-3.6
@@ -228,17 +237,19 @@ export function studio(canvas,axes){
    wire.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(bodies[0].x.length*2),3))
    wire.geometry.setIndex(ids);wire.frustumCulled=false
  }
- function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia,hipDrive,phase,pose,q){
+ function draw(p,display,pads,swing,time,drive,pull,replay,inertia,legs,seat,hipInertia,hipDrive,phase,pose,q,secondary){
    const full=region==='full'
    p=gait(p)
    setLights(p,material.uniforms,camera)
    if(full&&!avatar)avatar=character(root)
    if(avatar)avatar.body.visible=full
-   const arms=full?avatar.update(p,pose,phase,time,q):null
+   const shape=full?proportions(p):null
+   const arms=full?avatar.update(p,pose,phase,time,q,shape,secondary):null
    const scale=full?p.stature/185:1
    stage.scale.set(scale*(full?p.breadth/100:1),scale,scale)
    stage.rotation.x=p.beltStride&&lower?-Math.atan(p.incline/100):0
    stage.updateMatrixWorld(true)
+   if(portrait)cameraUpdate()
    const item=mesh.visible?outfit(p):null
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
    const rig=lower?skeleton(p,phase,pose,pelvis.matrix,hipDrive,q):null
@@ -257,7 +268,8 @@ export function studio(canvas,axes){
    ground.matrixWorldNeedsUpdate=true
    const ascending=rig&&p.mode==='stairs'&&p.amplitude>0
    effects(p,rig,phase)
-   base.visible=!ascending&&!(rig&&p.beltStride)
+   room(p,rig,camera)
+   base.visible=!ascending&&!(rig&&p.beltStride)&&(!full||p.locationSet==='none')
    for(const [i,plate] of steps.entries()){
      plate.visible=!!ascending
      if(!ascending)continue
@@ -302,7 +314,10 @@ export function studio(canvas,axes){
      }
    }
    if(full)model.geo.attributes.position.array.set(model.geo.attributes.original.array)
-   if(mesh.visible)model.update(display.heat,pads,full?avatar.breathe:null)
+   if(mesh.visible)model.update(display.heat,pads,full?(pos,rest)=>{
+     avatar.breathe(pos,rest)
+     contour(pos,rest,shape,secondary,false)
+   }:null)
    upper.update(model.geo,item,mesh.visible?p:{...p,pasties:''},swing,time,drive,pull?.removal?.lower?null:pull,replay?.top,inertia)
    cage.visible=!!lower&&display.wire
    if(cage.visible){
@@ -325,11 +340,20 @@ export function studio(canvas,axes){
    if(lower){
      lower.geo.attributes.position.array.set(lower.geo.attributes.original.array)
      const inverse=mesh.visible?inversePelvis.copy(pelvis.matrix).invert().elements:null
-     lower.update(display.heat,pads,(pos,rest)=>bendLegs(pos,rest,legs,seat,inverse,hipDrive.spread,hipDrive.bank,hipDrive.narrow,hipDrive.seatZ,rig))
+     lower.update(display.heat,pads,(pos,rest)=>{
+       contour(pos,rest,shape,secondary,true,legs)
+       bendLegs(pos,rest,legs,seat,inverse,hipDrive.spread,hipDrive.bank,hipDrive.narrow,hipDrive.seatZ,rig)
+     })
      bottom.update(lower.geo,p,time,hipInertia?.drive||drive,pull,replay?.bottom,hipInertia,display.heat)
    }
    handles.update(arms,rig,q)
-   renderer.render(scene,camera)
+   if(renderer.shadowMap.enabled)root.traverseVisible(m=>{
+     if(m.isMesh&&m.material.depthTest){
+       m.castShadow=true
+       m.receiveShadow=!!m.material.isMeshStandardMaterial
+     }
+   })
+   render(scene,camera,p,aim)
  }
  // Plot a rolling second of torso-relative surface displacement in 3D.
  const trails=arrows.map((_,i)=>{

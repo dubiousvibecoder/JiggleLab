@@ -20,6 +20,7 @@ export function floorEffects(ground){
   function block(mat,x,y,z,w,h,d){
     const m=new T.Mesh(box,mat)
     m.position.set(x,y,z);m.scale.set(w,h,d)
+    m.receiveShadow=true
     belt.add(m)
     return m
   }
@@ -58,21 +59,29 @@ export function floorEffects(ground){
   }
 }
 
-export function lights(scene){
+export function lights(scene,renderer){
   const sky=new T.HemisphereLight(0xffffff,0x7ca5c6,2.1)
   const key=new T.DirectionalLight(0xffffff,1.9)
   const rim=new T.DirectionalLight(0x87cbff,1.1)
   rim.position.set(1,.45,-1)
-  scene.add(key,sky,rim)
+  renderer.shadowMap.type=T.PCFSoftShadowMap
+  key.shadow.mapSize.set(1024,1024)
+  Object.assign(key.shadow.camera,{left:-180,right:180,top:180,bottom:-180,near:10,far:820})
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.normalBias=.18;key.shadow.bias=-.00016
+  scene.add(key,key.target,sky,rim)
   const warm=new T.Color(0xffd2ab),cool=new T.Color(0xbedaff)
   return (p,uniforms,camera)=>{
     const theta=p.azimuth*Math.PI/180
     sky.intensity=2.1*p.fillLight/100
     key.intensity=1.9*p.keyLight/100
     rim.intensity=p.fillLight*.009
-    key.position.set(Math.sin(theta),.88,Math.cos(theta))
+    const soft=p.region==='full'&&p.shadows==='soft'
+    renderer.shadowMap.enabled=key.castShadow=soft
+    key.target.position.y=soft?-50:0
+    key.position.set(Math.sin(theta),.88,Math.cos(theta)).multiplyScalar(305).add(key.target.position)
     key.color.setScalar(1).lerp(p.warmth>=0?warm:cool,clamp(Math.abs(p.warmth)*.01,0,1))
-    uniforms.lightDir.value.copy(key.position).transformDirection(camera.matrixWorldInverse)
+    uniforms.lightDir.value.copy(key.position).sub(key.target.position).transformDirection(camera.matrixWorldInverse)
     uniforms.lightColor.value.set(key.color.r,key.color.g,key.color.b).multiplyScalar(p.keyLight*.01)
     uniforms.ambient.value=p.fillLight*.01
   }

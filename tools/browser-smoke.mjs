@@ -80,6 +80,19 @@ try {
   await studio.locator('#poseEdit').tap()
   assert.equal(await studio.locator('#mode').inputValue(), 'squat')
   console.log('Offline full-body pose editing, key interpolation and motion restoration verified.')
+  await studio.evaluate(() => {
+    const options = {locationSet: 'home', hairstyle: 'bun', mirror: 'left', shadows: 'soft', occlusion: 30, aperture: 20}
+    for (const [id, value] of Object.entries(options)) {
+      const control = document.getElementById(id)
+      control.value = value
+      control.dispatchEvent(new Event('input', {bubbles: true}))
+    }
+  })
+  await studio.locator('#camera').selectOption('portrait')
+  await running(studio)
+  assert.equal(await studio.locator('#locationSet').inputValue(), 'home')
+  assert.equal(await studio.locator('#censor').isChecked(), true)
+  console.log('Offline portrait, mirror, shadows and lens effects rendered.')
   assert.deepEqual(errors, [])
 } finally {
   if (errors.length) console.error(errors)

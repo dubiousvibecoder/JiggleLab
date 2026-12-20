@@ -1,3 +1,4 @@
+import {proportions} from './appearance.js'
 import {Vector3} from 'three'
 import {clamp} from './physics.js'
 
@@ -55,8 +56,9 @@ export function poseAt(keys,t){
 export function putKey(keys,time,pose){
   return [...keys.filter(k=>k.time!==time),{time,pose:cleanPose(pose)}].sort((a,b)=>a.time-b.time)
 }
-export function spinePose(a,q){
+export function spinePose(a,q,p){
   const result=a.slice()
+  if(p?.region==='full')result[3]+=p.posture*rad
   if(q){
     result[1]-=q.drop
     result[2]-=.46*q.drop
@@ -77,8 +79,9 @@ export function armPose(p,side,phase,time,q){
   const effort=p.amplitude/100,beat=Math.sin(phase/2)*sign
   const swing=-sign*Math.cos(t+.55),dip=(1-Math.cos(phase))/2
   const pulse=q?0:.16*Math.sin(2*time)*p.breath/100
-  const shoulder=new Vector3(sign*17.5,17+pulse,-1)
-  let upper=.02,flex=.22,out=.115
+  const width=p.region==='full'?proportions(p).shoulder:1
+  const shoulder=new Vector3(sign*17.5*width,17+pulse,-1)
+  let upper=.02,flex=.22,out=.115+Math.max(0,1-width)*.45
   if(walking){
     const run=p.mode==='run'
     upper+=effort*((run?.69:.32)*swing-(run?.42:.13))

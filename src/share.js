@@ -1,3 +1,4 @@
+import {palettes,menus} from './appearance.js'
 import {initial,modes,ranges,regions,finishes,bottoms} from './settings.js'
 import {outfits} from './wardrobe.js'
 import {decals} from './patterns.js'
@@ -6,8 +7,8 @@ import {hasClasp,hasStraps} from './fasteners.js'
 // Version 1 shares only preset fields. No permissions, recordings or local names.
 // Older v1 links omitted the flat walk. Write the new gait explicitly.
 const defaults={...initial,mode:'walk',fit:0,peeled:0}
-const colors=['bottomTint','tint','patchTint','nippleTint','areolaTint']
-const choices={region:regions,finish:finishes,bottom:bottoms,mode:modes,garment:outfits,pasties:decals}
+const colors=[...Object.keys(palettes),'bottomTint','tint','patchTint','nippleTint','areolaTint']
+const choices={...menus,region:regions,finish:finishes,bottom:bottoms,mode:modes,garment:outfits,pasties:decals}
 
 export function configurationLink(p,base){
   const url=new URL(base)

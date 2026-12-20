@@ -79,6 +79,9 @@ vec3 garmentColor(vec3 p,vec3 n,vec3 eye,vec3 key,float edge){
     dye*=.87+.13*cos(x*1.6);
   }
   dye=mix(dye,thread,max(seam,.65*lineAt(edge,.105)));
+  #ifdef LAB_ALBEDO
+    return mix(dye,gold,metal);
+  #endif
   vec3 color=dye*diffuse+gloss*pow(shine,cloth>=8.?58.:22.)+accent+rim*vec3(.12,.2,.27);
   return mix(color,gold*(.76+.22*sin(6.*y))+.32*pow(shine,5.),metal);
 }

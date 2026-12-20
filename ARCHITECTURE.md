@@ -53,7 +53,10 @@ The build embeds the resize worker as source text. During a slider drag, the mai
 
 ## Character, timeline and comparison
 
-- [character.js](src/character.js) builds the stylized head and limbs. [performance.js](src/performance.js) handles arm motion, pose limits, interpolation and belt cadence. [stage.js](src/stage.js) owns the lights, projected shadows and moving belt.
+- [appearance.js](src/appearance.js) owns builds, validated character fields and the shared waist contour. [characterPanel.js](src/characterPanel.js) imports and exports version 1 JSON profiles locally. The allowlist excludes motion, garments, scene settings and privacy controls.
+- [dynamics.js](src/dynamics.js) stores coupled layer state per hip and secondary motion per model. The fixed step advances both. Replay stores the resulting lattice positions and secondary offsets.
+- [rooms.js](src/rooms.js) builds procedural interiors and the planar reflector. [lens.js](src/lens.js) shares one depth texture between ambient occlusion and depth of field. With both disabled the renderer draws directly to the canvas.
+- [character.js](src/character.js) builds the stylized head and limbs. [performance.js](src/performance.js) handles arm motion, pose limits, interpolation and belt cadence. [stage.js](src/stage.js) owns the lights, projected shadows, optional shadow maps and moving belt.
 - [editor.js](src/editor.js) and [handles.js](src/handles.js) edit one timeline per slot. Named poses and keys use local storage under `jl-editor-1-a` and `jl-editor-1-b`. Replay snapshots include joint targets.
 - [comparison.js](src/comparison.js) loads the same embedded bundle into an on-demand local frame. A draws B in the same animation callback. Optional sync transmits motion samples to the separate solver. [video.js](src/video.js) composites the WebGL buffers before presentation and uses MediaRecorder for local download.
 

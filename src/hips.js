@@ -25,11 +25,12 @@ export function hipBodies(p){
 
 export function hipParameters(p,angle=0,seat=0,drive,index=0){
   const flex=Math.sin(angle),load=drive?.load[index]??0
-  const activation=p.tone*.004+load*(.35+.005*p.muscle)
+  const muscle=p.region==='full'?clamp(p.muscle+.55*(p.leanMass-36)-.5*(p.bodyFat-26),0,100):p.muscle
+  const activation=p.tone*.004+load*(.35+.005*muscle)
   const stretchHip=1-Math.cos(Math.max(angle,0))
   const support={none:0,skirt:.05,dress:.09,harness:.16,thong:.15,briefs:.65,suit:.8}
   return {...p,mass:p.buttMass*(7.5**3*1.18)/(9.5*10.6*11.9),density:p.buttDensity,elastic:p.buttElastic+32*activation,
-    gland:p.muscle,ligament:45+p.tone*.65+42*load,skin:p.buttSkin,drag:p.drag+p.buttDamping,
+    gland:muscle,fat:100-muscle,ligament:45+p.tone*.65+42*load,skin:p.buttSkin,drag:p.drag+p.buttDamping,
     viscosity:p.buttViscosity,rigidity:p.buttRigidity,stretch:p.buttStretch,compress:p.buttCompress,
     volume:p.buttVolume,hipSupport:(support[lowerOutfit(p)]??1)*p.bottomSupport/100,activation,flex,seat,stretchHip,load}
 }

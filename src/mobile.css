@@ -217,3 +217,9 @@ body.peer{padding:0}
  .peer #player{bottom:4px}
  .peer #camera{max-width:74px}
 }
+
+.menuLine{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;color:#bec8d5;font-size:13px}
+.menuLine select{appearance:auto;min-width:0;max-width:70%;padding:9px 11px;background:#1b242e;border:1px solid #344453;border-radius:9px;color:var(--mint)}
+.builds{display:flex;gap:6px;flex-wrap:wrap}
+.builds button.box{color:var(--mint);background:#192d30;border-color:#274144;height:33px}
+.menuLine+.setting,.tintRow+.setting{margin-top:16px}

@@ -4,6 +4,12 @@
 
 ## 2026-12-20
 
+### Body dynamics, appearance and scenes
+
+- Added coupled muscle and fat motion, thigh and seat compression, and secondary motion of the abdomen, thighs and calves. See the [trajectory comparison](MOTION.md#layer-motion-comparison).
+- Added five builds, face and hair controls, posture, Portrait framing and local character files in [Full body](GUIDE.md#full-body-and-studio-lighting).
+- Added a photo studio, gym and loft, a live mirror, physically based materials, skin light wrap, optional soft shadows, ambient occlusion and focus controls.
+
 ### Character and animation
 
 - Added [Full body](GUIDE.md#full-body-and-studio-lighting) with sportswear, articulated arms, breathing, adjustable proportions, studio lights and soft ground shadows.

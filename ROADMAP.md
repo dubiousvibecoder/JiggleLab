@@ -6,12 +6,12 @@ These are proposals. Each row suggests a small experiment and a way to judge its
 
 ## First priority — glute motion
 
-Glute simulation is still a work in progress. The current model has separate left and right tissue bodies, a stiffer core, leg-dependent activation, pelvic motion and approximate contact. The [hip motion comparison](MOTION.md#hip-motion) covers selected measurements. Running and squat angles alone cannot validate soft tissue displacement.
+Glute simulation is still a work in progress. The current model has separate left and right tissue bodies, coupled muscle and fat strips, leg-dependent activation, pelvic motion and approximate contact. The [hip motion comparison](MOTION.md#hip-motion) covers selected measurements. Running and squat angles alone cannot validate soft tissue displacement.
 
 | Experiment | Evidence to collect |
 | --- | --- |
 | Track a surface point and the center of mass through a full stride | Compare three-axis curves in the pelvis frame, peak speeds, timing after foot strike and differences between sides. Label measured data and model predictions separately. |
-| Separate muscle, fat and skin response | Compare local sliding and settling after the same impulse at several muscle fractions. Check for volume drift and inverted cells. |
+| Compare the coupled strips with a separate skin layer | Compare local sliding and settling after the same impulse at several muscle fractions. Check for volume drift and inverted cells. |
 | Vary activation by muscle region | Compare support and swing phases on opposite sides, then descent and ascent at the same squat depth. Check for sudden jumps at phase changes. |
 | Refine the fold between the thigh and glute | Review side and rear views through deep flexion and seated contact. Measure penetration and check that the surface releases on standing. |
 | Improve pelvic loading | Compare the current footfall pulse with a joint and ground contact model at matched cadence. Track foot sliding, pelvic tilt and torso acceleration. |
@@ -27,7 +27,7 @@ Start with repeatable measurements before changing forces. Run `node tools/measu
 | Pose studio | Reduce self-intersections at extreme joint angles | Test overhead reaches, crossed arms and deep squats from the front, side and back. |
 | Comparison and video | Check long recordings across mobile browsers | Compare the first and last frames of synchronized A/B exports and track memory use during a full minute. |
 | Clothing | Share contact between upper and lower garments in combined mode | Pull a loose upper panel across a waistband. Inspect overlap during release and check frame cost. |
-| Rendering | Add subtle contact shadows around folds and garment edges | Compare matching views under several finishes. Check for shadows that persist after separation. |
+| Rendering | Check ambient occlusion around folds and garment edges | Compare matching views under several finishes. Check for shadows that persist after separation. |
 | Presets and movement | Add repeatable motion sequences for turns, stairs or asymmetric loading | Verify playback, reset and shared links, including links made before the change. |
 | Performance | Profile mobile, balanced and high-detail settings | Compare frame times and memory on a phone and the reference laptop in all four simulation areas, then repeat with A/B comparison enabled. Measure physics and rendering separately. |
 

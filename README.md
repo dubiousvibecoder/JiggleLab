@@ -82,6 +82,14 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 ![JiggleLab desktop workspace with the live displacement chart, model controls and settings](docs/media/studio.jpg)
 
+## Build a character
+
+Try **Presets → Loft · mirror** to watch the same step from the front and back, or **Gym · squats** to inspect the change in shape under load. In **Full body**, open **Settings → Character** to pick a build and save a character file. Switch the camera to **Portrait** while editing **Face & hair**. See the [character and scene guide](GUIDE.md#full-body-and-studio-lighting).
+
+![Full body walking in heels in the loft, with a live mirror and scene controls](docs/media/loft.jpg)
+
+*Captured in headless Chromium with software WebGL and extra background blur. The frame counter reflects software rendering.*
+
 ## What you can change
 
 | Area | Controls |
@@ -92,7 +100,8 @@ The chart follows a surface point on each side relative to the torso. The [traje
 | Tissue | Explore elasticity, damping, density, volume preservation, ligament stiffness and skin stiffness. |
 | Contact | Grab a point, press the surface or close a five-finger hand. Pin a hand and use another, or touch two places at once. |
 | Inspection | Combine the volume mesh, stress map and force vectors. Plot displacement, velocity or acceleration along any axis. |
-| Character and lighting | Change height, width, arm length, breathing, light direction, warmth and contact shadows. |
+| Character | Adjust proportions, body composition, posture, face, hair and colors. Save or import a JSON profile. |
+| Scene | Choose a grid, photo studio, gym or loft. Add a mirror, soft shadows, ambient occlusion and depth of field. |
 | Animation | Drag wrists and ankles, adjust joint targets, save named poses and loop a sequence of keyframes. |
 | Playback | Slow down to 0.05×, advance one step at a time or replay up to 30 seconds in memory. |
 | Video | Save up to 60 seconds as WebM or MP4, depending on browser support. |
@@ -129,7 +138,7 @@ flowchart LR
 
 - **Motion and inertia.** [motion.js](src/motion.js) drives the torso procedurally. Translation and rotation determine the inertial loads in the torso frame.
 - **Pelvis and legs.** [hips.js](src/hips.js) builds the lower surface and two independent soft bodies. Each uses its own hip flexion and muscle activation. Both share one set of sliders. [lowerCloth.js](src/lowerCloth.js) fits the lower garments and models a skirt spanning both legs.
-- **Soft tissue.** [physics.js](src/physics.js) combines three coupled bulk motion modes with a tetrahedral mesh. Extended Position-Based Dynamics (XPBD) constrains edge lengths and cell volumes at a fixed time step. The default solver rate is 120 Hz.
+- **Soft tissue.** [physics.js](src/physics.js) combines three coupled bulk motion modes with a tetrahedral mesh. Extended Position-Based Dynamics (XPBD) constrains edge lengths and cell volumes at a fixed time step. The default solver rate is 120 Hz. [dynamics.js](src/dynamics.js) adds coupled muscle and fat motion at each hip and damped motion of the abdomen, thighs, calves and hair.
 - **Surface and contact.** [sculpt.js](src/sculpt.js) builds a smooth surface from an implicit shape and interpolates the volume mesh onto it. [hand.js](src/hand.js) models the palm and articulated fingers. [contact.js](src/contact.js) samples the moving skin for cloth collision checks.
 - **Cloth.** [drape.js](src/drape.js) solves stretch and bending constraints on a coarse lattice, then transfers the motion to a finer garment mesh. Released straps swing under gravity and torso acceleration. Unclasping disconnects the front edges in both meshes so the panels can swing apart. Garment support and compression act separately on the tissue solver.
 - **Cloth self-collision.** [selfContact.js](src/selfContact.js) checks nearby edges and triangles so loose straps, folds and open panels push each other apart. In the chest view, a dress shares contact between the bodice and skirt. The extended view solves upper and lower panels separately. A second pass separates close points on the detailed surface.

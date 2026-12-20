@@ -55,7 +55,17 @@ The heels profile uses a separate flexion curve, a smaller vertical excursion an
 
 The cage and surface share a medial shift of the posterior prominence, a narrower upper section and a shorter lower pole. The surface blends into the outer thigh while retaining a curved medial fold. The thigh rotation fades near the posterior attachment and blends into the shin around the knee.
 
-During flat walking a third harmonic shapes pelvic roll through weight transfer. Load recruits the upper and lateral region more strongly, while the lower region follows thigh flexion more closely. These spatial weights are procedural. Flexion widens and lengthens the posterior envelope. The reciprocal depth factor `1 / ((1 + widen) × (1 + lengthen))` redistributes bulk. This is an approximate deformation layered on the local solver. Muscle fraction changes core stiffness. Muscle and fat currently share one lattice per side. The leg blend, paired medial contacts and seat plane are approximations.
+During flat walking a third harmonic shapes pelvic roll through weight transfer. Load recruits the upper and lateral region more strongly, while the lower region follows thigh flexion more closely. These spatial weights are procedural. Flexion widens and lengthens the posterior envelope. The reciprocal depth factor `1 / ((1 + widen) × (1 + lengthen))` redistributes bulk. This is an approximate deformation layered on the local solver. Muscle fraction changes core stiffness. Each side retains one volume lattice.
+
+### Coupled layers and secondary motion
+
+[HipLayers](src/dynamics.js) adds two strips of three masses to each hip. Each station has three displacement and velocity components. Springs couple neighboring stations and link the active inner strip to the softer outer strip. Stance load and seat compression act near the thigh. Activation changes the inner restoring force and shape. **Layer motion** blends these displacements into the lattice offsets according to height and depth. At zero the original bulk response remains. The strips approximate shear without resolving separate muscle and fat volumes.
+
+A thigh capsule estimates extra compression during hip extension relative to neutral overlap. Flexion changes the contour of the fold. The capsule, seat plane and paired medial contacts cannot prevent all intersections.
+
+**BodyDynamics** uses the same fixed step. Torso acceleration drives the abdomen. Pelvic motion, thigh angular acceleration and the lowest hip station drive thigh motion, which also excites the calf. Two damped rotations move the ponytail with a delay at its tip. These secondary offsets affect the visible surface and replay. The displacement plot tracks lattice markers only.
+
+Full body weight and stature influence visual proportions. Skeletal muscle and body fat adjust the effective hip composition around the local tissue sliders. These are procedural mappings. Weight does not rescale the gravity vector or set the mass of every simulated node.
 
 ## Garments and touch
 

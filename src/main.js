@@ -1,4 +1,6 @@
 import {newHipDrive,positionRig,lowerOutfit,hipBodies,hipParameters,contactHips,advanceLegs} from './hips.js'
+import {BodyDynamics} from './dynamics.js'
+import {bodyOptions,lookDefaults,artOptions,sceneDefaults} from './appearance.js'
 import {editor} from './editor.js'
 import {comparison,peer} from './comparison.js'
 import {video} from './video.js'
@@ -27,6 +29,8 @@ let hipInertia
 const legs=[0,0],hipDrive=newHipDrive()
 let seat=0,lowerDirty=0,region
 let drive=[0,-981,0],clothInertia
+const dynamics=new BodyDynamics()
+const visualKeys=Object.keys({...bodyOptions,...lookDefaults,...artOptions,...sceneDefaults})
 const swing=[0,0],swingRate=[0,0]
 const transition={}
 let linked
@@ -64,7 +68,7 @@ function motion(dt){
      seat=-82.6-pose[1]
    }
  }
- setPose(spinePose(pose,poses.current()),controller.turn.advance(dt))
+ setPose(spinePose(pose,poses.current(),p),controller.turn.advance(dt))
 }
 function setPose(a,turn=controller.turn.current,prefs=p){
  positionRig(root,scene.pelvis,a,turn,prefs,hipDrive)
@@ -102,13 +106,15 @@ function tick(dt,contacts){
  if(state.lower.length){
    state.lower.forEach((body,b)=>simulate(body,b,hip,hipParameters(p,legs[b],seat,hipDrive,b),true))
    contactHips(state.lower)
+   dynamics.step(dt,p,inertia,hipInertia,legs,state.lower)
  }
  time+=dt
  samples.push({t:time,data,hip})
  if(samples.length>1100)samples.splice(0,100)
 }
 function snapshot(){
- return {time,phase,q:poses.current(false),sway:p.sway,beltSpeed:p.beltSpeed,incline:p.incline,stature:p.stature,breadth:p.breadth,reach:p.reach,breath:p.breath,heelHeight:p.heelHeight,hipDrive:{...hipDrive,load:hipDrive.load.slice()},legs:legs.slice(),seat,bottom:p.bottom,bottomTint:p.bottomTint,bottomFolds:p.bottomFolds,bottomTight:p.bottomTight,
+ return {...Object.fromEntries(visualKeys.map(k=>[k,p[k]])),region:p.region,secondaryPose:dynamics.x.slice(),
+   time,phase,q:poses.current(false),sway:p.sway,beltSpeed:p.beltSpeed,incline:p.incline,stature:p.stature,breadth:p.breadth,reach:p.reach,breath:p.breath,heelHeight:p.heelHeight,hipDrive:{...hipDrive,load:hipDrive.load.slice()},legs:legs.slice(),seat,bottom:p.bottom,bottomTint:p.bottomTint,bottomFolds:p.bottomFolds,bottomTight:p.bottomTight,
    tilt:p.tilt,hipTurn:p.hipTurn,hipRoll:p.hipRoll,finish:p.finish,swing:swing.slice(),pose:pose.slice(),turn:controller.turn.current.clone(),contact:controller.snapshot(),
    bodies:[...state.bodies,...state.lower].map(b=>({x:Float32Array.from(b.x),force:b.force})),sample:samples.at(-1),
    fit:p.fit,peeled:p.peeled,action:controller.pull?.action?{...controller.pull.action}:null,
@@ -117,7 +123,7 @@ function snapshot(){
    taut:p.taut,folds:p.folds,elastic:p.elastic,mode:p.mode,freq:p.freq,speed:p.speed,amplitude:p.amplitude}
 }
 function showFrame(f){
- time=f.time;Object.assign(hipDrive,f.hipDrive,{load:f.hipDrive.load.slice()});legs.splice(0,2,...f.legs);seat=f.seat;setPose(spinePose(f.pose,f.q),f.turn,f)
+ time=f.time;Object.assign(hipDrive,f.hipDrive,{load:f.hipDrive.load.slice()});legs.splice(0,2,...f.legs);seat=f.seat;setPose(spinePose(f.pose,f.q,f),f.turn,f)
  ;[...state.bodies,...state.lower].forEach((b,i)=>{b.x.set(f.bodies[i].x);b.force=f.bodies[i].force})
 }
 function pause(value){
@@ -156,7 +162,7 @@ function reset(keepMotion=false){
    transition.mode=null
  }
  credit=0;samples=[]
- swing.fill(0);swingRate.fill(0)
+ dynamics.reset();swing.fill(0);swingRate.fill(0)
  torsoFrame.reset();hipFrame.reset();hipInertia=null
  for(const b of [...state.bodies,...state.lower]){b.resetSlide();b.x.set(b.rest);b.vel.fill(0);b.force=[0,0,0]}
  for(let i=0;i<Math.ceil(.8*p.hz);i++)for(const b of state.bodies)b.step(1/p.hz,p,[-100*p.ax,-100*(p.gravity+p.ay),-100*p.az])
@@ -207,6 +213,9 @@ function requestSurface(lower=false){
          if(playing&&previous.count===b.count){
            b.vel.set(previous.vel)
            b.slide.set(previous.slide);b.slideSpeed.set(previous.slideSpeed)
+           if(b.layers){
+             b.layers.x.set(previous.layers.x);b.layers.v.set(previous.layers.v)
+           }
            b.offset.set(previous.offset);b.offsetSpeed.set(previous.offsetSpeed)
            for(let j=0;j<b.x.length;j++)b.x[j]=b.rest[j]+previous.x[j]-previous.rest[j]
          }
@@ -278,7 +287,7 @@ function applyMotion(s){
    advanceLegs(legs,gait({...p,...s.motion}),phase,1/p.hz,hipDrive)
    seat=0
  }
- setPose(spinePose(pose,s.q),s.turn)
+ setPose(spinePose(pose,s.q,p),s.turn)
 }
 const compare=comparison(panels,()=>({...p,censor:true}),s=>{
  if(!!linked!==!!s){
@@ -385,13 +394,13 @@ function frame(now){
  if(state.replay)controller.replay(frames[index].contact)
  const current=linked?{...p,...linked.motion}:state.replay?{...p,...frames[index],censor:p.censor||frames[index].censor}:p
  const q=linked?linked.q:state.replay?current.q:poses.current()
- const a=spinePose(current.pose??pose,q)
+ const a=spinePose(current.pose??pose,q,current)
  if(!state.replay&&!linked){
    poses.refresh()
-   if(q)setPose(a)
+   if(q||current.region==='full')setPose(a)
  }
  scene.paths(display.paths,state.replay?frames:samples,state.replay?index:samples.length-1,time)
- scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric,clothInertia,current.legs||legs,current.seat??seat,hipInertia,hipDrive,current.phase??phase,a,q)
+ scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric,clothInertia,current.legs||legs,current.seat??seat,hipInertia,hipDrive,current.phase??phase,a,q,current.secondaryPose||dynamics.x)
  compare.render(()=>({...motionSnapshot(current,q),steps:substeps}))
  substeps.length=0
  capture?.()
