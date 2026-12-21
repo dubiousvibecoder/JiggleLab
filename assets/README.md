@@ -13,4 +13,4 @@ The mesh was shaped using the adult female macro targets (0.63 Caucasian, 0.21 A
 
 The first little-endian uint32 gives the padded byte length of a UTF-8 JSON header with joint anchors and named parts. Each array is described by byte offset from the payload start and byte count. Arrays start on four-byte boundaries. Indices use uint16, bone IDs and WebP data use bytes, other fields use float32. See [hdPack.js](../src/hdPack.js) and [graphics tests](../test/graphics.test.js).
 
-The binary is a versioned build input. Run `npm run check` after replacing it to copy it to the hosted site and update the size and SHA-256 expected by both editions.
+The binary is a versioned build input. After changing the mesh, run `node tools/bake-visibility.mjs` from the project root. It samples 192 directions around the athlete and writes one byte per vertex to [visibility.bin](visibility.bin). The build embeds this shading data in both editions. Run `npm run check` after replacing the pack to copy it to the hosted site and update the size and SHA-256 expected by both editions.

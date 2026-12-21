@@ -2,6 +2,11 @@
 
 [Project](README.md) · [Roadmap](ROADMAP.md) · [Full commit history](https://github.com/dubiousvibecoder/JiggleLab/commits/main/)
 
+## Unreleased
+
+- Refined HD eyes, skin, hair and training suit details. High now smooths the athlete silhouette on demand using the existing pack.
+- Rebalanced the Neutral studio lights and added a directional floor shadow. The HD suit now casts shadows with its animated proportions.
+
 ## 2026-12-21
 
 - Added the optional [HD athlete and neutral studio](GUIDE.md#hd-athlete-and-graphics), a fixed training suit, animated hair and blinking. The pack supports offline caching or local import.

@@ -34,12 +34,13 @@ try{
   })
   await page.goto(host.url+'#jl=1&region=full&mode=heels&locationSet=photo')
   await page.waitForFunction(()=>document.body.dataset.region==='full')
-  for(const model of ['standard','hd']){
+  for(const model of ['standard','hd','high']){
     if(model==='hd'){
       if(!await page.locator('#hdLoad').count())break
       await page.locator('#hdLoad').evaluate(button=>button.click())
       await page.waitForFunction(()=>document.querySelector('#hdLoad').textContent==='Use standard')
     }
+    if(model==='high')await page.locator('#quality').evaluate(el=>{el.value='fine';el.dispatchEvent(new Event('change'))})
     const report=await page.evaluate(async()=>{
       const frames=[]
       for(let i=0;i<20;i++){

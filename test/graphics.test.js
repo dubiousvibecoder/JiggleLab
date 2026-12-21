@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {Matrix4,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,Matrix4,Vector3} from 'three'
 import {decodePack,validatePack,packName} from '../src/hdPack.js'
 import {segmentMatrix} from '../src/athlete.js'
+import {refine,microSurface} from '../src/finish.js'
 import {pixelScale,pixelRatio,renderBudget} from '../src/renderBudget.js'
 import {readConfiguration} from '../src/share.js'
 
@@ -70,4 +71,41 @@ test('auto resolution reacts to device targets and recovers after sustained head
   assert.equal(pixelScale('auto',.73),.73)
   assert.ok(pixelRatio(3840,2160,2,false,1)**2*3840*2160<=2300001)
   assert.ok(pixelRatio(390,844,3,true,1)<=1.5)
+})
+test('HD visibility and refined edges preserve the athlete rig, seams and blink offsets',()=>{
+  const {parts:{athlete}}=decodePack(buffer)
+  const baked=readFileSync('assets/visibility.bin')
+  assert.equal(baked.length,athlete.position.length/3)
+  assert.ok(baked.some(v=>v<80)&&baked.some(v=>v>240))
+  const source=new BufferGeometry()
+  source.setIndex(new BufferAttribute(athlete.index,1))
+  source.setAttribute('visibility',new BufferAttribute(Float32Array.from(baked,v=>v/255),1))
+  for(const [key,width] of Object.entries({position:3,normal:3,skinWeight:4,skinIndex:4,blinkDelta:3,uv:2})){
+    source.setAttribute(key,new BufferAttribute(athlete[key],width))
+  }
+  const fine=refine(source),count=fine.attributes.position.count
+  assert.equal(fine.index.count,source.index.count*4)
+  assert.ok(count<65536&&fine.index.array.every(i=>i<count))
+  for(const [key,attr] of Object.entries(fine.attributes)){
+    assert.equal(attr.count,count)
+    assert.ok(attr.array.every(Number.isFinite))
+    const src=source.attributes[key].array
+    if(key!=='normal')assert.deepEqual(attr.array.subarray(0,src.length),src)
+  }
+  const {skinWeight,skinIndex,visibility}=fine.attributes
+  assert.ok(skinIndex.array.every(i=>i<11))
+  assert.ok(visibility.array.every(v=>v>=0&&v<=1))
+  const weight=new Vector3()
+  for(let i=0;i<count;i++){
+    assert.ok(Math.abs(weight.fromBufferAttribute(skinWeight,i).manhattanLength()+skinWeight.getW(i)-1)<1e-6)
+  }
+  // The diagonal of a quad must receive one shared midpoint.
+  source.setIndex([0,1,2,2,1,3])
+  assert.equal(refine(source).attributes.position.count,baked.length+5)
+})
+test('the HD fabric and skin fields are deterministic and filtered at distance',()=>{
+  const a=microSurface(),b=microSurface()
+  assert.equal(a.generateMipmaps,true)
+  assert.deepEqual(a.image.data,b.image.data)
+  assert.ok(a.image.data.some(x=>x!==a.image.data[0]))
 })

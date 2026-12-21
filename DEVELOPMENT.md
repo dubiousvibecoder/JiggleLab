@@ -31,9 +31,10 @@ After the build, run `node tools/measure-render.mjs` with Chrome or set `CHROME_
 | --- | ---: | ---: | ---: |
 | Standard at ca237c1 | 105 | 298,888 | 3,311,588 |
 | Standard with batching | 97 | 298,900 | 2,952,692 |
-| HD with fixed training suit | 26 | 38,272 | 0 |
+| HD with fixed training suit, Auto | 26 | 38,272 | 0 |
+| HD with fixed training suit, High | 26 | 106,384 | 0 |
 
-The HD path animates the mesh using GPU skinning and uniform updates. It skips the standard garment solve. The capture used headless Chromium 156 on Linux with SwiftShader. Automatic resolution produced a 648 px wide drawing buffer at the baseline and 619 px for both updated modes. The viewport stayed fixed. These geometry counts cannot predict hardware FPS. For hardware testing, record the device, browser, viewport, mode, render resolution and sustained FPS. Use a 1080p viewport on the RTX 4060 Laptop and test the phone in both orientations. Repeat with the mirror enabled.
+The HD path animates the mesh using GPU skinning and uniform updates. It skips the standard garment solve. The capture used headless Chromium 156 on Linux with SwiftShader. Automatic resolution produced a 648 px wide drawing buffer at the baseline and 619 × 482 for the current standard and HD runs. High used 1143 × 890. The main HD body mesh grew from 22,704 to 90,816 triangles, with the rest of the scene unchanged. The viewport stayed fixed. These geometry counts cannot predict hardware FPS. For hardware testing, record the device, browser, viewport, mode, render resolution and sustained FPS. Use a 1080p viewport on the RTX 4060 Laptop and test the phone in both orientations. Repeat with the mirror enabled.
 
 ## Local development
 

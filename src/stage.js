@@ -74,11 +74,11 @@ export function lights(scene,renderer){
   return (p,uniforms,camera)=>{
     const theta=p.azimuth*Math.PI/180
     const studio=p.region==='full'&&p.locationSet==='neutral'
-    sky.groundColor.set(studio?0xbabcc1:0x7ca5c6)
-    rim.color.set(studio?0xfff7ef:0x87cbff)
-    sky.intensity=(studio?1.98:2.1)*p.fillLight/100
-    key.intensity=1.9*p.keyLight/100
-    rim.intensity=p.fillLight*.009
+    sky.groundColor.set(studio?0xb2b0b3:0x7ca5c6)
+    rim.color.set(studio?0xfff6ee:0x87cbff)
+    sky.intensity=(studio?1.61:2.1)*p.fillLight/100
+    key.intensity=(studio?2.12:1.9)*p.keyLight/100
+    rim.intensity=p.fillLight*(studio?.016:.009)
     const soft=p.region==='full'&&p.shadows==='soft'
     renderer.shadowMap.enabled=key.castShadow=soft
     key.target.position.y=soft?-50:0

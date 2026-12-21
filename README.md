@@ -86,9 +86,11 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 Select **Full body → Settings → Graphics → Load HD** to study a stride in a neutral studio. The optional 2.36 MB pack adds a detailed adult model with a fixed training suit, animated eyes and hair. The web app saves it for offline reuse when storage is available. For the single-file edition, [download the pack](https://github.com/dubiousvibecoder/JiggleLab/raw/refs/heads/main/assets/athlete-v1.bin) separately and select **Open HD pack**. [Graphics controls](GUIDE.md#hd-athlete-and-graphics) · [Asset credits](assets/README.md)
 
-![HD athlete walking in a neutral studio with the Graphics panel open](docs/media/athlete.jpg)
+Choose **High** for close-ups and **Auto** for adaptive resolution. The two portraits show the same frame before and after the material and lighting update. [View the athlete from three angles](docs/media/studio-views.jpg) · [See the Graphics panel](docs/media/athlete.jpg)
 
-*Headless Chromium with software rendering. The FPS counter describes the capture environment.*
+![HD portrait in Neutral studio, previous rendering on the left and updated rendering on the right](docs/media/studio-comparison.jpg)
+
+*Captured in Chromium with software rendering, High quality and the interface hidden.*
 
 ## Build a character
 

@@ -167,10 +167,39 @@ function batch(root,skip=[]){
   }
 }
 
+// A curved paper sweep with a broad pool of light. For contact shadows
+// approximate the soft floor penumbra in the ground's own coordinates.
+function sweepMaterial(){
+  const mat=paint(0xa6b0bb,.92)
+  const floorCast={value:new T.Vector3()}
+  mat.onBeforeCompile=s=>{
+    s.uniforms.floorCast=floorCast
+    s.vertexShader='varying vec3 paper;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n paper=position;')
+    s.fragmentShader='varying vec3 paper; uniform vec3 floorCast;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      float wall=smoothstep(245.,370.,length(paper.xz));
+      float falloff=(paper.y-92.)/148.;
+      float pool=exp(-falloff*falloff);
+      outgoingLight*=mix(.95,.45+.92*pool,wall);
+      vec2 floorP=vec2(dot(paper.xz,floorCast.xy),dot(paper.xz,vec2(floorCast.y,-floorCast.x)));
+      float blur=18.+.23*max(floorP.x,0.);
+      vec2 ellipse=(floorP-vec2(60.,0.))/vec2(100.,blur);
+      outgoingLight*=1.-floorCast.z*exp(-dot(ellipse,ellipse))*smoothstep(-36.,30.,floorP.x);
+      #include <opaque_fragment>`)
+  }
+  const local=new T.Matrix4()
+  mat.userData.update=(p,matrix)=>{
+    const a=p.azimuth*Math.PI/180
+    floorCast.value.set(-Math.sin(a),0,-Math.cos(a)).transformDirection(local.copy(matrix).invert())
+    floorCast.value.set(floorCast.value.x,floorCast.value.z,p.shadows==='soft'||p.mode==='stairs'?0:p.contactShade*.004)
+  }
+  return mat
+}
+
 function room(root,name){
   const room=group(root)
   if(name==='neutral'){
-    const mat=paint(0xb9bdbf,.89)
+    const mat=sweepMaterial()
     const sweep=[[0,0],[260,0]]
     for(let i=1;i<=24;i++){
       const a=i*Math.PI/48
@@ -180,7 +209,7 @@ function room(root,name){
     const geo=new T.LatheGeometry(sweep.map(pair=>new T.Vector2(...pair)),80)
     mat.side=T.BackSide
     solid(room,geo,mat,0,0,0,1,1,1)
-    return {room,walls:[]}
+    return {room,walls:[],update:mat.userData.update}
   }
   const studio=name==='photo',home=name==='home'
   const floor=paint(studio?0xb7bdcf:home?0xbd916e:0x323941)
@@ -223,11 +252,12 @@ export function rooms(ground){
     receiver.visible=full&&name==='none'&&p.shadows==='soft'
     receiver.position.y=floor-.1
     if(name!=='none'&&!cache.has(name))cache.set(name,room(level,name))
-    for(const [id,{room,walls}] of cache){
+    for(const [id,{room,walls,update}] of cache){
       room.visible=id===name
       if(!room.visible)continue
       room.position.y=floor
       room.updateWorldMatrix(true,true)
+      update?.(p,room.matrixWorld)
       // Cut away the wall between the orbit camera and the performer.
       for(const panel of walls)panel.visible=panel.worldToLocal(camera.position.clone()).z>125
     }

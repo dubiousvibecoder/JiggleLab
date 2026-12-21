@@ -274,7 +274,7 @@ export function studio(canvas,axes){
    const item=mesh.visible?outfit(p):null
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
    const rig=lower?skeleton(p,phase,pose,pelvis.matrix,hipDrive,q):null
-   if(detailed)arms=hd.update(p,pose,phase,time,q,shape,secondary,rig,pelvis.matrix,bodies,glutes)
+   if(detailed)arms=hd.update(p,pose,phase,time,q,shape,secondary,rig,pelvis.matrix,bodies,glutes,display.quality==='fine')
    const target=(full?3.1*Math.max(1,scale):lower?(mesh.visible?2.55:1.9):item?.skirt?1.29:1)+.54*range
    const offset=full?-39*scale:lower?(mesh.visible?-50:-73):item?.skirt?-6.5:0
    if(Math.abs(framing-target)>.001||Math.abs(center-offset)>.01){

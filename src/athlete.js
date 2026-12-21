@@ -1,3 +1,4 @@
+import {refine,microSurface,eyeMaterial,hairMaterial} from './finish.js'
 import * as T from 'three'
 import {decodePack} from './hdPack.js'
 import {armPose} from './performance.js'
@@ -5,23 +6,28 @@ import {armPose} from './performance.js'
 const V=T.Vector3,M=T.Matrix4,rad=Math.PI/180
 const uniform=value=>({value})
 const vec=()=>uniform(new V())
-const params=()=>({suit:uniform(new T.Color()),pants:uniform(new T.Color()),skinTone:uniform(new T.Color()),
+const params=()=>({roots:uniform(new T.Color()),bun:uniform(0),micro:uniform(microSurface()),suit:uniform(new T.Color()),pants:uniform(new T.Color()),skinTone:uniform(new T.Color()),
   blink:uniform(0),core:vec(),shape:vec(),headShape:vec(),breathing:uniform(0),wrapLight:uniform(0),
   drift:uniform(Array.from({length:9},()=>new V()))})
 
 // In the atlas only the face uses a skin texture. The training suit is the
 // actual outer mesh and remains opaque independently of the clothing solver.
-function textile(map,u){
+function textile(map,u,depth){
   const mat=new T.MeshStandardMaterial({map,roughness:.64})
-  mat.onBeforeCompile=s=>{
+  const deform=s=>{
     Object.assign(s.uniforms,u)
-    s.vertexShader=`attribute vec3 blinkDelta; uniform float blink; uniform vec3 core,shape,headShape,drift[9];
+    s.vertexShader=`attribute float visibility; varying float exposure; attribute vec3 blinkDelta; uniform float blink; uniform vec3 core,shape,headShape,drift[9];
       uniform float breathing;
       varying vec3 rest;
       varying float arm;
       `+s.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed=position+blinkDelta*blink;
       rest=position;
+      exposure=visibility;
+      // Relax the mouth corners and carry the upper cheek with them.
+      float cheek=abs(position.x)-2.4;
+      vec2 smile=vec2(cheek*.78,(position.y-62.3)*.95);
+      transformed.y+=.255*exp(-dot(smile,smile))*smoothstep(9.,12.,position.z);
       vec3 p=position;
       float x=abs(p.x);
       float side=step(0.,p.x);
@@ -45,10 +51,17 @@ function textile(map,u){
       float calf=smoothstep(-72.,-53.,p.y)*(1.-smoothstep(-52.,-37.,p.y));
       transformed+=thigh*mix(drift[5],drift[7],side)+calf*mix(drift[6],drift[8],side);
       `)
+  }
+  depth.onBeforeCompile=deform
+  mat.onBeforeCompile=s=>{
+    deform(s)
     s.fragmentShader=`varying vec3 rest;
+      varying float exposure;
+      uniform sampler2D micro;
+      float patchAt(vec2 d){return exp(-dot(d,d));}
       varying float arm;
-      uniform vec3 suit,pants,skinTone;
-      uniform float wrapLight;
+      uniform vec3 suit,pants,skinTone,roots;
+      uniform float wrapLight,bun;
       float stripe(float d,float r){return 1.-smoothstep(r,r+max(.025,fwidth(d)),abs(d));}
       `+s.fragmentShader.replace('#include <map_fragment>',`
       vec3 p=rest;
@@ -61,6 +74,31 @@ function textile(map,u){
       vec3 complexion=texture2D(map,vMapUv).rgb;
       if(vMapUv.x<.0||y<53.)complexion=vec3(.61,.35,.225);
       complexion*=skinTone;
+      float frontMask=smoothstep(6.,11.,z);
+      vec2 clothUV=vec2(p.x+z*.68,y+z*.22);
+      vec2 faceUV=vec2(p.x+z*.4,y+z*.15);
+      vec4 grain=texture2D(micro,mix(clothUV*.166,faceUV*.24,skin))-.5;
+      vec3 pigment=texture2D(micro,faceUV*.018).rgb-.5;
+      float cheek=patchAt(vec2((x-4.1)*.46,(y-65.3)*.8))*frontMask;
+      float lips=patchAt(vec2(x*.48,(y-62.4)*1.64))*frontMask;
+      float nose=patchAt(vec2(x*.9,(y-65.2)*.8))*frontMask;
+      float brow=patchAt(vec2((x-3.)*.48,(y-68.36)*1.12))*frontMask;
+      float pigmentNoise=dot(pigment,vec3(.44,.32,.24));
+      complexion*=vec3(.97,.947,.941)+vec3(.06,-.1,-.075)*cheek+vec3(.01,-.07,-.05)*nose;
+      complexion*=1.+.18*grain.z+.15*pigmentNoise;
+      complexion*=1.-.28*brow;
+      complexion*=1.-.31*smoothstep(71.,74.8,y);
+      // Blend the first rows of fine temple hairs into the scalp.
+      float contour=74.63+.09*sin(p.x*2.37)+.065*sin(p.x*4.1)-x*x*(.032+.00182*x*x);
+      float scalp=(y-contour)/max(1.,x*.35);
+      float lane=atan(p.x,max(.001,y-66.5))*8.+.09*sin(z-2.5+1.2*p.x);
+      vec2 locks=vec2(lane,(z-2.5)*.7+(y-68.)*.5);
+      float rootNoise=texture2D(micro,locks*vec2(.07,.003)).r-.5;
+      float tuft=texture2D(micro,locks*vec2(.016,.0014)).g-.5;
+      float hairline=smoothstep(-.77,.02,scalp+.46*rootNoise+.25*tuft);
+      hairline*=smoothstep(7.4-.72*bun,8.95-.65*bun,z)*smoothstep(66.,69.,y);
+      complexion=mix(complexion,(.01+.88*roots)*(1.+rootNoise+.68*tuft),.98*hairline);
+      complexion*=1.+vec3(.02,-.12,-.085)*lips;
       float band=y-14.+.012*x*x;
       float front=smoothstep(5.,9.,z);
       vec3 fabric=mix(pants,suit,max(smoothstep(0.,.14,band),smoothstep(.3,.7,arm)));
@@ -68,37 +106,70 @@ function textile(map,u){
       float legSeam=z-(2.5-1.8*sin(y*.095));
       float line=mix(legSeam,panel,smoothstep(12.,16.,y));
       float side=smoothstep(9.,14.,x)*(1.-smoothstep(.32,.8,arm));
-      fabric*=1.-.34*stripe(line,1.35)*side;
+      float piping=stripe(line,1.35)*side;
+      fabric*=1.-.43*piping;
       fabric+=vec3(.19,.27,.29)*stripe(line-1.25,.085)*side;
       float belt=stripe(band+1.8,1.9)*(1.-arm);
       fabric*=1.-.36*belt;
       float seams=stripe(band,.12)+stripe(band+3.7,.09);
-      fabric+=.042*seams*(1.-arm);
+      fabric+=.026*seams*(1.-arm);
+      float raglan=stripe(y-54.7+1.15*x+.08*z,.13)*smoothstep(34.,43.,y);
+      float stitch=stripe(y-54.4+1.15*x+.08*z,.055)*smoothstep(34.,43.,y);
+      fabric*=1.-.56*raglan;
+      fabric+=.065*stitch*(.72+.28*cos(x*21.));
       float zip=smoothstep(2.,6.,z)*smoothstep(30.,31.,y);
       fabric=mix(fabric,vec3(.014,.023,.034),zip*stripe(x,.32));
-      fabric+=vec3(.18)*zip*stripe(x,.07);
+      float teeth=zip*stripe(x,.135);
+      float slider=zip*stripe(x,.38)*stripe(y-51.7,.83);
+      fabric+=vec3(.24)*teeth*(.68+.32*sin(y*30.))+vec3(.21)*slider;
       fabric*=1.-.58*max(stripe(collar+1.,1.),arm*stripe(wrist+3.,1.58));
       float logo=stripe(x-7.8+.55*(y-39.),.16)+stripe(x-8.5+.55*(y-39.),.16);
       fabric+=vec3(.48,.65,.62)*min(logo,1.)*stripe(y-39.,.8)*step(0.,p.x)*front;
-      // Keep the weave below the pixel frequency. Broad folds stay visible at a distance.
-      float ripple=sin(3.5*y+.3*x+sin(z*.85));
-      float tension=exp(-.075*pow(abs(y-18.),2.))+.7*exp(-.065*pow(abs(y+38.),2.));
-      fabric*=1.+.13*ripple*tension+.04*sin(.95*y+.48*z+.27*x);
-      float knit=sin((x+y+z)*33.)*cos((x-y+z)*27.);
-      fabric*=1.+.11*knit*(1.-smoothstep(.025,.15,fwidth(y)));
-      // Soft occlusion under the arms, at the inner thigh and under the chin.
-      fabric*=1.-.44*(1.-smoothstep(0.,6.,x))*smoothstep(-27.,-7.,y)*(1.-smoothstep(-5.,2.,y));
-      fabric*=1.-.25*stripe(x-14.5,2.)*stripe(y-38.,3.)*(1.-front);
-      complexion*=1.-.36*(1.-smoothstep(52.,59.,y));
+      // Shallow, asymmetric creases near the cuffs, waist and knees.
+      float diagonal=x*.18+p.x*.12+sin(x*.43+z*.25);
+      float fold=sin(y*2.46+diagonal)*.55+.29*sin(y*4.67-diagonal)+.16*cos(y*1.22+z);
+      float tension=exp(-.063*pow(abs(y-18.-.1*p.x),2.))+.82*exp(-.065*pow(abs(y+38.),2.));
+      tension=mix(tension,.7*exp(-.08*pow(abs(wrist+6.),2.))+.6*exp(-.13*pow(abs(y-31.),2.)),arm);
+      float edge=raglan+.52*seams*(1.-arm)+.5*stripe(line-1.25,.18)*side;
+      float weave=grain.w;
+      fabric*=1.+.16*weave+.14*fold*tension+.025*sin(.95*y+.48*z+.27*x);
+      float relief=mix(.123*tension*fold+.015*weave-.052*edge+.043*teeth+.15*slider,
+        .006*grain.z+.003*pigmentNoise,skin);
+      fabric*=1.-.37*(1.-smoothstep(0.,6.,x))*smoothstep(-27.,-7.,y)*(1.-smoothstep(-5.,2.,y));
+      fabric*=1.-.23*patchAt(vec2((x-14.5)*.35,(y-38.)*.26))*(1.-frontMask);
       diffuseColor.rgb=mix(fabric,complexion,skin);
       `).replace('#include <roughnessmap_fragment>',`
-      float roughnessFactor=mix(.57+.06*belt,.63,skin);
+      float roughnessFactor=mix(.66+.05*belt-.28*slider,
+        .49-.135*lips-.095*nose+.055*grain.z,skin);
+      `).replace('#include <normal_fragment_maps>',`
+      // Screen-space surface gradient, following the deformed material.
+      vec3 sx=-dFdx(vViewPosition),sy=-dFdy(vViewPosition);
+      vec3 rx=cross(sy,normal),ry=cross(normal,sx);
+      float det=dot(sx,rx);
+      vec3 grad=rx*dFdx(relief)+ry*dFdy(relief);
+      normal=normalize(normal-grad*sign(det)/max(abs(det),1.e-6));
+      `).replace('#include <aomap_fragment>',`
+      float openness=mix(.19,1.,smoothstep(.02,.98,exposure));
+      reflectedLight.indirectDiffuse*=openness;
+      reflectedLight.directDiffuse*=mix(.63,1.,openness);
+      reflectedLight.directSpecular*=openness;
       `).replace('#include <opaque_fragment>',`
       #if NUM_DIR_LIGHTS > 0
         float nl=dot(normal,directionalLights[0].direction);
-        float wrap=max(0.,(nl+.45)/1.45)-max(0.,nl);
-        outgoingLight+=skin*wrapLight*diffuseColor.rgb*vec3(1.,.46,.27)*wrap*directionalLights[0].color;
+        float wrap=max(0.,(nl+.48)/1.48)-max(0.,nl);
+        outgoingLight+=openness*skin*wrapLight*diffuseColor.rgb*vec3(.95,.43,.29)*wrap*directionalLights[0].color;
+        // Wide softbox reflection and a grazing sheen on the knit.
+        vec3 viewDir=normalize(vViewPosition);
+        vec3 halfDir=normalize(viewDir+directionalLights[0].direction);
+        float broad=pow(max(0.,dot(normal,halfDir)),18.);
+        float sheen=pow(1.-clamp(dot(normal,viewDir),0.,1.),3.);
+        vec3 clothLight=vec3(.017,.026,.035)*sheen+.175*broad*fabric;
+        outgoingLight+=openness*directionalLights[0].color*mix(clothLight,
+          vec3(.025,.019,.015)*broad,skin);
       #endif
+      // A soft shoulder preserves color near the display white point.
+      vec3 lightPeak=max(outgoingLight-.69,vec3(0.));
+      outgoingLight-=lightPeak-lightPeak/(1.+lightPeak*3.2);
       #include <opaque_fragment>`)
   }
   return mat
@@ -140,7 +211,14 @@ export async function athlete(bytes){
   const rigging=new T.Skeleton(bones,bones.map(()=>new M()))
   const hair=['pony','bun','bob'],names=['eyes','brows','lashes',...hair]
   const maps=await Promise.all([parts.athlete,...names.map(k=>parts[k])].map(data=>texture(data.texture)))
-  const body=new T.SkinnedMesh(pieces(new T.BufferGeometry(),parts.athlete),textile(maps[0],u))
+  const coarse=pieces(new T.BufferGeometry(),parts.athlete)
+  const visibility=Float32Array.from(atob(HD_VISIBILITY),c=>c.charCodeAt(0)/255)
+  coarse.setAttribute('visibility',new T.BufferAttribute(visibility,1))
+  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+  const body=new T.SkinnedMesh(coarse,textile(maps[0],u,depth))
+  body.customDepthMaterial=depth
+  const iris=uniform(new T.Color())
+  let smooth
   body.bindMode=T.DetachedBindMode
   body.bind(rigging,new M())
   body.frustumCulled=false
@@ -155,25 +233,16 @@ export async function athlete(bytes){
       mat.transparent=true;mat.depthWrite=false;mat.alphaTest=.035;mat.alphaToCoverage=false
       mat.color.set(0x5c4033)
     }
-    if(name==='eyes'){
-      mat.onBeforeCompile=s=>{
-        s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-          float glint=pow(max(0.,dot(normal,normalize(vec3(.22,.31,1.)))),180.);
-          outgoingLight+=vec3(.85)*glint;
-          #include <opaque_fragment>`)
+    if(eye)eyeMaterial(mat,iris)
+    if(name==='brows'){
+      const v=data.position
+      for(let j=0;j<v.length;j+=3){
+        const lift=Math.max(0,4.5-Math.abs(v[j]))*.148
+        v[j+1]+=lift
+        v[j+2]+=.66*lift
       }
     }
-    if(name==='pony'||name==='bob'){
-      mat.onBeforeCompile=s=>{
-        s.uniforms.sway=sway
-        s.vertexShader='uniform vec3 sway;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-          vec3 transformed=position;
-          float tip=1.-smoothstep(${name==='pony'?'43.,68.':'55.,66.'},position.y);
-          transformed+=tip*sway*${name==='pony'?'1.':'.21'};
-        `)
-      }
-      mat.customProgramCacheKey=()=>name
-    }
+    if(hair.includes(name))hairMaterial(mat,name,sway,u.micro)
     if(name==='lashes')mat.onBeforeCompile=s=>{
       s.uniforms.blink=u.blink
       s.vertexShader='attribute vec3 blinkDelta; uniform float blink;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+blinkDelta*blink;')
@@ -185,8 +254,10 @@ export async function athlete(bytes){
     const [x,y,z]=joints['l-'+k]
     return new V(sign*x,y,z)
   }))
-  const neutral=new T.Color(0xffffff),natural=new T.Color('#c27b58')
-  function update(p,pose,phase,time,q,shape,motion,rig,pelvis,bodies,glutes){
+  const natural=new T.Color('#c27b58')
+  function update(p,pose,phase,time,q,shape,motion,rig,pelvis,bodies,glutes,fine){
+    if(fine&&!smooth)smooth=refine(coarse)
+    body.geometry=fine?smooth:coarse
     const arms=['right','left'].map(s=>armPose(p,s,phase,time,q))
     const turn=new T.Euler((q?.nod||0)*rad-pose[3]*.52+(q?0:.023*Math.sin(2*time)),
       (q?.look||0)*rad-pose[4]*.72+(q?0:.042*Math.sin(.85*time)),-.56*pose[5],'YXZ')
@@ -219,7 +290,9 @@ export async function athlete(bytes){
     u.pants.value.set(p.bottomTint).multiplyScalar(.41)
     u.skinTone.value.set(p.skinColor)
     for(const c of ['r','g','b'])u.skinTone.value[c]=Math.pow(u.skinTone.value[c]/natural[c],.64)
-    detail.eyes.material.color.set(p.eyeColor).lerp(neutral,.7)
+    iris.value.set(p.eyeColor)
+    u.roots.value.set(p.hairColor)
+    u.bun.value=+(p.hairstyle==='bun')
     for(const name of hair){
       const obj=detail[name]
       obj.visible=name===p.hairstyle
