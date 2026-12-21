@@ -228,4 +228,4 @@ body.peer{padding:0}
 #hdLoad{color:var(--mint);border-color:#55e5c74d;background:#55e5c712}
 #hdLoad.active{color:#d4dce5;background:#1d232c;border-color:#ffffff21}
 #quality{min-width:100px}
-#renderStats{display:block;color:#7edbc8;font:11px/1.4 Manrope,sans-serif;font-variant-numeric:tabular-nums}
+#renderStats,#timeStats{display:block;color:#7edbc8;font:11px/1.4 Manrope,sans-serif;font-variant-numeric:tabular-nums}

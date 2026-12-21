@@ -1,3 +1,4 @@
+import {kernels} from './kernels.js'
 import {clothNormals} from './clothNormals.js'
 import * as T from 'three'
 import {clamp,lateralOffset,projectionAt,widthAt,profileOffset,sectionHeight,padOverlap} from './physics.js'
@@ -81,13 +82,21 @@ function sculpt(forms,full){
 
 // Surface nets, one vertex per cell crossed by the implicit boundary.
 const offsets=[0,1,NX,NX+1,S,S+1,S+NX,S+NX+1],steps=[1,NX,S]
-export function extract(values,grid){
-  return surfaceNet(values,...(grid||[NX,NY,NZ,X,Y,Z,offsets,steps]))
+export function extract(values,grid,compact=false){
+  return smoothMesh(rawSurface(values,grid,compact),compact?2:7)
 }
-function surfaceNet(values,NX,NY,NZ,X,Y,Z,offsets,steps){
+function rawSurface(values,grid,compact){
+  const [nx,ny,nz,x,y,z,neighbors,axes]=grid||[NX,NY,NZ,X,Y,Z,offsets,steps]
+  return surfaceNet(values,nx,ny,nz,x,y,z,neighbors,axes,compact?2:1)
+}
+function surfaceNet(values,NX,NY,NZ,X,Y,Z,offsets,steps,stride){
+  // Sample the same implicit field at half density for the wider view.
+  // All three grid dimensions are odd, so both meshes reach the same ends.
+  offsets=offsets.map(s=>s*stride)
+  steps=steps.map(s=>s*stride)
   const S=NX*NY
   const ids=new Int32Array(values.length),vertices=[],faces=[]
-  for(let k=0;k<NZ-1;k++)for(let j=0;j<NY-1;j++)for(let i=0;i<NX-1;i++){
+  for(let k=0;k<NZ-1;k+=stride)for(let j=0;j<NY-1;j+=stride)for(let i=0;i<NX-1;i+=stride){
     const n=k*S+j*NX+i,inside=values[n]<0
     let q=1
     while(q<8&&(values[n+offsets[q]]<0)===inside)q++
@@ -102,7 +111,7 @@ function surfaceNet(values,NX,NY,NZ,X,Y,Z,offsets,steps){
       count++
     }
     const id=ids[n]=vertices.length/3
-    vertices.push(X(i+dx/count),Y(j+dy/count),Z(k+dz/count))
+    vertices.push(X(i+stride*dx/count),Y(j+stride*dy/count),Z(k+stride*dz/count))
     for(let a=0;a<3;a++){
       if((values[n+steps[a]]<0)===inside)continue
       const u=steps[(a+1)%3],v=steps[(a+2)%3]
@@ -111,8 +120,12 @@ function surfaceNet(values,NX,NY,NZ,X,Y,Z,offsets,steps){
       else faces.push(id,d,c,id,c,b)
     }
   }
-  const pos=Float32Array.from(vertices),avg=pos.slice(),count=new Uint16Array(pos.length)
-  for(let t=0;t<7;t++){
+  const Index=vertices.length/3>65535?Uint32Array:Uint16Array
+  return {positions:Float32Array.from(vertices),faces:Index.from(faces)}
+}
+export function smoothMesh(mesh,passes){
+  const {positions:pos,faces}=mesh,avg=pos.slice(),count=new Uint16Array(pos.length)
+  for(let t=0;t<passes;t++){
     avg.fill(0);count.fill(0)
     for(let i=0;i<faces.length;i+=3){
       for(let j=0;j<3;j++){
@@ -123,8 +136,7 @@ function surfaceNet(values,NX,NY,NZ,X,Y,Z,offsets,steps){
     }
     for(let i=0;i<pos.length;i++)pos[i]+=.66*(avg[i]/count[i-i%3]-pos[i])
   }
-  const Index=pos.length/3>65535?Uint32Array:Uint16Array
-  return {positions:pos,faces:Index.from(faces)}
+  return mesh
 }
 
 // Interpolate displacement, with a smooth transition into the stationary chest wall.
@@ -194,9 +206,24 @@ function refineLandmarks({positions,faces},bodies){
   const Index=vertices.length/3>65535?Uint32Array:Uint16Array
   return {positions:Float32Array.from(vertices),faces:Index.from(faces)}
 }
-export function prepareSurface(bodies,full=false){
-  const {positions,faces}=refineLandmarks(extract(sculpt(bodies.map(b=>b.form),full)),bodies)
-  return {positions,faces,bindings:bodies.map(b=>bind(positions,b))}
+export function surfaceLevels(bodies,field,grid,levels){
+  function bound(mesh){
+    const {positions,faces}=grid?mesh:refineLandmarks(mesh,bodies)
+    return {positions,faces,bindings:bodies.map(b=>bind(positions,b))}
+  }
+  const dense=rawSurface(field,grid,false)
+  const finish=mesh=>{
+    const surface=bound(mesh)
+    if(levels)surface.compact=bound(extract(field,grid,true))
+    return surface
+  }
+  // Only resize jobs are asynchronous. Initial loads and offline tools do
+  // not wait for an adapter or need a graphics context.
+  if(typeof levels==='function')return levels(dense,7).then(finish)
+  return finish(smoothMesh(dense,7))
+}
+export function prepareSurface(bodies,full=false,levels=false){
+  return surfaceLevels(bodies,sculpt(bodies.map(b=>b.form),full),null,levels)
 }
 // Follow one material point on the rendered surface. The graph and the
 // headless comparison use the same interpolation as the visible mesh.
@@ -223,19 +250,27 @@ export function surfaceMarker(body,{ids,starts,influence,coeff},positions){
     return v
   }
 }
-export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface(bodies),full=false){
+export function createSculpture(bodies,surface=prepareSurface(bodies),full=false,compact=false){
+  const {positions,faces,bindings}=compact?surface.compact:surface
   const geo=new T.BufferGeometry()
+  geo.userData.compact=compact
   geo.setIndex(new T.BufferAttribute(faces,1))
-  geo.setAttribute('position',new T.BufferAttribute(positions,3))
+  geo.setAttribute('position',new T.BufferAttribute(surface.compact?positions.slice():positions,3))
   geo.computeBoundingSphere()
   geo.boundingSphere.radius+=12
   geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(positions.length),3))
-  const pos=geo.attributes.position,rest=pos.array.slice(),strain=new Float32Array(rest.length/3)
+  const pos=geo.attributes.position,rest=surface.compact?positions:pos.array.slice(),strain=new Float32Array(rest.length/3)
   geo.setAttribute('original',new T.BufferAttribute(rest,3))
   geo.setAttribute('strain',new T.BufferAttribute(strain,1))
   const normals=bodies[0].form.rear||full?surfaceNormals(geo):normalUpdater(geo,bindings)
-  bodies.forEach((body,i)=>{body.marker=surfaceMarker(body,bindings[i],rest)})
+  bodies.forEach((body,i)=>{body.marker=surfaceMarker(body,surface.bindings[i],surface.positions)})
   function update(heat,pads=[],deform){
+    if(!heat&&!pads.length&&kernels?.skin(pos.array,rest,bodies,bindings)){
+      if(deform)deform(pos.array,rest)
+      pos.needsUpdate=true
+      normals()
+      return
+    }
     for(let b=0;b<2;b++){
       const {ids,starts,influence,coeff}=bindings[b],body=bodies[b]
       if(heat)body.measureStress()
@@ -278,9 +313,11 @@ export function createSculpture(bodies,{positions,faces,bindings}=prepareSurface
 // diagonal bands from uneven surface-net cells under the studio lights.
 function surfaceNormals(geo){
   // Full-body shaping moves vertices outside the tissue bindings.
-  const n=geo.attributes.normal.array,faces=geo.index.array,avg=n.slice()
+  const n=geo.attributes.normal.array,avg=n.slice()
   return ()=>{
+    if(kernels?.normals(geo,true))return
     clothNormals(geo)
+    const faces=geo.index.array
     avg.set(n)
     for(let i=0;i<faces.length;i++){
       const a=3*faces[i],b=3*faces[i%3===2?i-2:i+1]

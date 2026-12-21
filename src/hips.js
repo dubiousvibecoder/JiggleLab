@@ -1,6 +1,6 @@
 import {combined} from './settings.js'
 import {Tissue,clamp,lateralOffset,profileOffset,sectionHeight,widthAt,projectionAt} from './physics.js'
-import {base,section,extract,bind} from './sculpt.js'
+import {base,section,surfaceLevels} from './sculpt.js'
 import {heelTransfer,jumpCycle,sampleAngle,reverseLunge} from './motion.js'
 import {outfit} from './wardrobe.js'
 
@@ -170,7 +170,7 @@ export function advanceLegs(legs,p,phase,dt,drive=newHipDrive(),transition){
 const blend=(a,b,k)=>Math.min(a,b)-Math.max(k-Math.abs(a-b),0)**2/(4*k)
 const bell=t=>Math.exp(-t*t)
 const smooth=t=>(t=clamp(t,0,1),t*t*(3-2*t))
-export function hipSurface(p,bodies){
+export function hipSurface(p,bodies,levels=false){
   const nx=81,ny=177,nz=73,S=nx*ny,H=.68
   const X=i=>(i-40)*H,Y=j=>-85+(j-66)*H,Z=k=>(k-44)*H
   const field=new Float32Array(S*nz)
@@ -219,8 +219,8 @@ export function hipSurface(p,bodies){
       }
     }
   }
-  const surface=extract(field,[nx,ny,nz,X,Y,Z,[0,1,nx,nx+1,S,S+1,S+nx,S+nx+1],[1,nx,S]])
-  return {...surface,bindings:bodies.map(b=>bind(surface.positions,b))}
+  const grid=[nx,ny,nz,X,Y,Z,[0,1,nx,nx+1,S,S+1,S+nx,S+nx+1],[1,nx,S]]
+  return surfaceLevels(bodies,field,grid,levels)
 }
 
 export function bendLegs(pos,rest,legs,seat,inverse,spread=0,bank=0,narrow=0,seatZ=0,rig=null){

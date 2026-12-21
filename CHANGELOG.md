@@ -4,7 +4,11 @@
 
 ## Unreleased
 
-- Refined HD eyes, skin, hair and training suit details. High now smooths the athlete silhouette on demand using the existing pack.
+- Updated the [HD athlete](GUIDE.md#hd-athlete-and-graphics) with a new face sculpt, makeup, loose hair strands, earrings, relaxed hands and a graphite training suit. Download the updated 4.75 MB pack once.
+- Full body now restores the chosen model from local storage where available. Switching to standard is remembered separately for each comparison view.
+- Added [adaptive quality and frame timings](GUIDE.md#frame-rate-and-quality) to all four views. Wide shots can use a smaller mesh while charts track the same reference points.
+- Accelerated surface deformation and normals with embedded WebAssembly. Added optional WebGPU smoothing to the shape-editing worker and retained WebGL 2 rendering and JavaScript fallbacks.
+- Refined HD eyes, skin, hair and training suit details. High now smooths the athlete silhouette on demand.
 - Rebalanced the Neutral studio lights and added a directional floor shadow. The HD suit now casts shadows with its animated proportions.
 
 ## 2026-12-21

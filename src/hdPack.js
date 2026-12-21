@@ -12,29 +12,38 @@ export function decodePack(bytes){
   if(version!==1)throw Error('Unknown athlete format')
   for(const attrs of Object.values(parts)){
     for(const [key,[offset,size]] of Object.entries(attrs)){
-      const Type=key==='index'?Uint16Array:key==='texture'||key==='skinIndex'?Uint8Array:Float32Array
+      const Type=key==='index'?Uint16Array:key==='texture'||key==='makeup'||key==='skinIndex'?Uint8Array:Float32Array
       attrs[key]=new Type(bytes,4+n+offset,size/Type.BYTES_PER_ELEMENT)
     }
   }
   return {joints,parts}
 }
-export async function readPack(file){
+export async function readPack(file,{cacheOnly=false}={}){
   const verify=b=>validatePack(b,HD_SIZE,HD_HASH)
-  if(file){
-    if(file.size!==HD_SIZE)throw Error('Choose the matching athlete pack')
-    return {bytes:await verify(await file.arrayBuffer()),cached:false}
-  }
-  const url=new URL(packName,document.baseURI)
+  const portable=!/^https?:/.test(document.baseURI)
+  // Cache Storage requires an HTTP(S) key even for locally imported files.
+  // Never fetch the placeholder URL.
+  const url=new URL(packName,portable?'https://jigglelab.invalid/':document.baseURI)
   const key=url.href+'?v='+HD_HASH
   let cache
   try{
     cache=await caches.open('jl-athlete:'+url.href)
-    const hit=await cache.match(key)
-    if(hit)return {bytes:await verify(await hit.arrayBuffer()),cached:true}
+    if(!file){
+      const hit=await cache.match(key)
+      if(hit)return {bytes:await verify(await hit.arrayBuffer()),cached:true}
+    }
   }catch{/* Storage may be disabled, evicted or corrupt. */}
-  const response=await fetch(key,{cache:'no-store'})
-  if(!response.ok)throw Error('HD download failed')
-  const bytes=await verify(await response.arrayBuffer())
+  if(cacheOnly)return null
+  let bytes
+  if(file){
+    if(file.size!==HD_SIZE)throw Error('Choose the matching athlete pack')
+    bytes=await verify(await file.arrayBuffer())
+  }else{
+    if(portable)throw Error('Choose a local athlete pack')
+    const response=await fetch(key,{cache:'no-store'})
+    if(!response.ok)throw Error('HD download failed')
+    bytes=await verify(await response.arrayBuffer())
+  }
   try{
     if(cache){
       await cache.put(key,new Response(bytes))

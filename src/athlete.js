@@ -1,4 +1,4 @@
-import {refine,microSurface,eyeMaterial,hairMaterial} from './finish.js'
+import {refine,microSurface,eyeMaterial,hairMaterial,templeLocks} from './finish.js'
 import * as T from 'three'
 import {decodePack} from './hdPack.js'
 import {armPose} from './performance.js'
@@ -16,7 +16,7 @@ function textile(map,u,depth){
   const mat=new T.MeshStandardMaterial({map,roughness:.64})
   const deform=s=>{
     Object.assign(s.uniforms,u)
-    s.vertexShader=`attribute float visibility; varying float exposure; attribute vec3 blinkDelta; uniform float blink; uniform vec3 core,shape,headShape,drift[9];
+    s.vertexShader=`attribute vec2 makeupUV; varying vec2 beautyUV; attribute float visibility; varying float exposure; attribute vec3 blinkDelta; uniform float blink; uniform vec3 core,shape,headShape,drift[9];
       uniform float breathing;
       varying vec3 rest;
       varying float arm;
@@ -24,10 +24,7 @@ function textile(map,u,depth){
       vec3 transformed=position+blinkDelta*blink;
       rest=position;
       exposure=visibility;
-      // Relax the mouth corners and carry the upper cheek with them.
-      float cheek=abs(position.x)-2.4;
-      vec2 smile=vec2(cheek*.78,(position.y-62.3)*.95);
-      transformed.y+=.255*exp(-dot(smile,smile))*smoothstep(9.,12.,position.z);
+      beautyUV=makeupUV;
       vec3 p=position;
       float x=abs(p.x);
       float side=step(0.,p.x);
@@ -57,7 +54,7 @@ function textile(map,u,depth){
     deform(s)
     s.fragmentShader=`varying vec3 rest;
       varying float exposure;
-      uniform sampler2D micro;
+      uniform sampler2D micro,makeup; varying vec2 beautyUV;
       float patchAt(vec2 d){return exp(-dot(d,d));}
       varying float arm;
       uniform vec3 suit,pants,skinTone,roots;
@@ -67,73 +64,96 @@ function textile(map,u,depth){
       vec3 p=rest;
       float x=abs(p.x),y=p.y,z=p.z;
       float wrist=dot(vec3(x,y,z)-vec3(42.27,15.94,16.02),vec3(.52,-.56,.64));
-      float collar=y-54.6+.07*z;
+      float collar=y-56.2+.076*z;
       float face=smoothstep(-.05,.06,collar);
       float hands=step(.6,arm)*smoothstep(-1.6,-1.42,wrist);
       float skin=max(face,hands);
-      vec3 complexion=texture2D(map,vMapUv).rgb;
-      if(vMapUv.x<.0||y<53.)complexion=vec3(.61,.35,.225);
-      complexion*=skinTone;
-      float frontMask=smoothstep(6.,11.,z);
+      vec3 complexion=vec3(0.);
+      float lips=0.,nose=0.,pigmentNoise=0.;
       vec2 clothUV=vec2(p.x+z*.68,y+z*.22);
       vec2 faceUV=vec2(p.x+z*.4,y+z*.15);
       vec4 grain=texture2D(micro,mix(clothUV*.166,faceUV*.24,skin))-.5;
-      vec3 pigment=texture2D(micro,faceUV*.018).rgb-.5;
-      float cheek=patchAt(vec2((x-4.1)*.46,(y-65.3)*.8))*frontMask;
-      float lips=patchAt(vec2(x*.48,(y-62.4)*1.64))*frontMask;
-      float nose=patchAt(vec2(x*.9,(y-65.2)*.8))*frontMask;
-      float brow=patchAt(vec2((x-3.)*.48,(y-68.36)*1.12))*frontMask;
-      float pigmentNoise=dot(pigment,vec3(.44,.32,.24));
-      complexion*=vec3(.97,.947,.941)+vec3(.06,-.1,-.075)*cheek+vec3(.01,-.07,-.05)*nose;
-      complexion*=1.+.18*grain.z+.15*pigmentNoise;
-      complexion*=1.-.28*brow;
-      complexion*=1.-.31*smoothstep(71.,74.8,y);
-      // Blend the first rows of fine temple hairs into the scalp.
-      float contour=74.63+.09*sin(p.x*2.37)+.065*sin(p.x*4.1)-x*x*(.032+.00182*x*x);
-      float scalp=(y-contour)/max(1.,x*.35);
-      float lane=atan(p.x,max(.001,y-66.5))*8.+.09*sin(z-2.5+1.2*p.x);
-      vec2 locks=vec2(lane,(z-2.5)*.7+(y-68.)*.5);
-      float rootNoise=texture2D(micro,locks*vec2(.07,.003)).r-.5;
-      float tuft=texture2D(micro,locks*vec2(.016,.0014)).g-.5;
-      float hairline=smoothstep(-.77,.02,scalp+.46*rootNoise+.25*tuft);
-      hairline*=smoothstep(7.4-.72*bun,8.95-.65*bun,z)*smoothstep(66.,69.,y);
-      complexion=mix(complexion,(.01+.88*roots)*(1.+rootNoise+.68*tuft),.98*hairline);
-      complexion*=1.+vec3(.02,-.12,-.085)*lips;
+      float frontMask=smoothstep(6.,11.,z);
+      vec2 dx=dFdx(vMapUv),dy=dFdy(vMapUv);
+      vec2 du=dFdx(beautyUV),dv=dFdy(beautyUV);
+      float rootLod=log2(max(1.,length(fwidth(p)) * 15.));
+      if(skin>0.){
+        complexion=textureGrad(map,vMapUv,dx,dy).rgb;
+        // Fade to the neck tone before the edge of the original atlas.
+        float atlas=smoothstep(.0,.045,vMapUv.x)*smoothstep(58.,62.,y);
+        complexion=mix(vec3(.61,.35,.225),complexion,atlas);
+        complexion*=skinTone;
+        vec3 pigment=textureLod(micro,faceUV*.018,0.).rgb-.5;
+        float cheek=patchAt(vec2((x-4.1)*.46,(y-65.3)*.8))*frontMask;
+        lips=patchAt(vec2(x*.48,(y-62.4)*1.64))*frontMask;
+        nose=patchAt(vec2(x*.9,(y-65.2)*.8))*frontMask;
+        float brow=patchAt(vec2((x-3.)*.48,(y-68.36)*1.12))*frontMask;
+        pigmentNoise=dot(pigment,vec3(.44,.32,.24));
+        complexion*=vec3(.97,.947,.941)+vec3(.06,-.1,-.075)*cheek+vec3(.01,-.07,-.05)*nose;
+        complexion*=1.+.18*grain.z+.15*pigmentNoise;
+        complexion*=1.-.28*brow;
+        // UVs follow the bind mesh through expressions. Blend out before
+        // the temples and under the chin, retaining the wraparound atlas.
+        float coverage=smoothstep(8.3,11.3,z)*smoothstep(58.55,59.8,y)
+          *(1.-smoothstep(72.7,74.55,y))*(1.-smoothstep(5.12,6.36,x));
+        float jawEdge=5.85-.086*pow(max(65.8-y,0.),2.);
+        coverage*=1.-smoothstep(jawEdge-1.6,jawEdge+.02,x);
+        vec3 paint=textureGrad(makeup,beautyUV,du,dv).rgb;
+        float contourLight=patchAt(vec2((x-3.8)*.54,(y-64.)*.56));
+        paint*=vec3(1.13,1.23,1.32)+vec3(.14,.36,.37)*contourLight;
+        complexion=mix(complexion*vec3(.98,.94,.91),paint*skinTone,coverage*.96);
+        complexion*=1.-.31*smoothstep(71.,74.8,y);
+        // Blend the first rows of fine temple hairs into the scalp.
+        float contour=74.63+.09*sin(p.x*2.37)+.065*sin(p.x*4.1)-x*x*(.032+.00182*x*x);
+        float scalp=(y-contour)/max(1.,x*.35);
+        float lane=atan(p.x,max(.001,y-66.5))*8.+.09*sin(z-2.5+1.2*p.x);
+        vec2 locks=vec2(lane,(z-2.5)*.7+(y-68.)*.5);
+        float rootNoise=textureLod(micro,locks*vec2(.07,.003),rootLod).r-.5;
+        float tuft=textureLod(micro,locks*vec2(.016,.0014),max(0.,rootLod-2.)).g-.5;
+        float hairline=smoothstep(-.77,.02,scalp+.46*rootNoise+.25*tuft);
+        hairline*=smoothstep(7.4-.72*bun,8.95-.65*bun,z)*smoothstep(66.,69.,y);
+        complexion=mix(complexion,(.008+roots*vec3(1.88,1.61,.65))*(1.+rootNoise+.68*tuft),.98*hairline);
+      }
       float band=y-14.+.012*x*x;
       float front=smoothstep(5.,9.,z);
       vec3 fabric=mix(pants,suit,max(smoothstep(0.,.14,band),smoothstep(.3,.7,arm)));
-      float panel=z-2.2-.006*(y-12.)*(y-12.)*step(12.,y);
+      fabric=vec3(.009,.009,.014)+fabric*.104;
+      float panel=z-2.2-.005*pow(max(y-12.,0.),2.);
       float legSeam=z-(2.5-1.8*sin(y*.095));
       float line=mix(legSeam,panel,smoothstep(12.,16.,y));
       float side=smoothstep(9.,14.,x)*(1.-smoothstep(.32,.8,arm));
       float piping=stripe(line,1.35)*side;
-      fabric*=1.-.43*piping;
-      fabric+=vec3(.19,.27,.29)*stripe(line-1.25,.085)*side;
+      fabric+=.32*piping*suit;
+      fabric+=vec3(.52,.45,.35)*stripe(line-1.25,.085)*side;
       float belt=stripe(band+1.8,1.9)*(1.-arm);
       fabric*=1.-.36*belt;
       float seams=stripe(band,.12)+stripe(band+3.7,.09);
-      fabric+=.026*seams*(1.-arm);
-      float raglan=stripe(y-54.7+1.15*x+.08*z,.13)*smoothstep(34.,43.,y);
-      float stitch=stripe(y-54.4+1.15*x+.08*z,.055)*smoothstep(34.,43.,y);
+      fabric+=.012*seams*(1.-arm);
+      float shoulderSeam=y-54.7+1.15*x+.08*z;
+      float raglan=stripe(shoulderSeam,.105)*smoothstep(34.,43.,y);
+      float stitch=stripe(shoulderSeam+.3,.045)*smoothstep(34.,43.,y);
       fabric*=1.-.56*raglan;
-      fabric+=.065*stitch*(.72+.28*cos(x*21.));
+      fabric+=.028*stitch*(.72+.28*cos(x*21.));
       float zip=smoothstep(2.,6.,z)*smoothstep(30.,31.,y);
       fabric=mix(fabric,vec3(.014,.023,.034),zip*stripe(x,.32));
       float teeth=zip*stripe(x,.135);
-      float slider=zip*stripe(x,.38)*stripe(y-51.7,.83);
-      fabric+=vec3(.24)*teeth*(.68+.32*sin(y*30.))+vec3(.21)*slider;
-      fabric*=1.-.58*max(stripe(collar+1.,1.),arm*stripe(wrist+3.,1.58));
+      float pull=zip*stripe(x,.29)*stripe(y-52.93,.91);
+      float slider=zip*stripe(x,.36)*stripe(y-53.95,.32);
+      slider+=pull*(1.-stripe(x,.146)*stripe(y-52.8,.51));
+      fabric+=vec3(.18,.135,.083)*teeth*(.68+.32*sin(y*30.))+vec3(.35,.25,.145)*slider;
+      fabric*=1.-.48*max(stripe(collar+1.7,1.7),arm*stripe(wrist+3.,1.58));
       float logo=stripe(x-7.8+.55*(y-39.),.16)+stripe(x-8.5+.55*(y-39.),.16);
-      fabric+=vec3(.48,.65,.62)*min(logo,1.)*stripe(y-39.,.8)*step(0.,p.x)*front;
+      fabric+=vec3(.65,.51,.31)*min(logo,1.)*stripe(y-39.,.8)*step(0.,p.x)*front;
       // Shallow, asymmetric creases near the cuffs, waist and knees.
       float diagonal=x*.18+p.x*.12+sin(x*.43+z*.25);
       float fold=sin(y*2.46+diagonal)*.55+.29*sin(y*4.67-diagonal)+.16*cos(y*1.22+z);
       float tension=exp(-.063*pow(abs(y-18.-.1*p.x),2.))+.82*exp(-.065*pow(abs(y+38.),2.));
       tension=mix(tension,.7*exp(-.08*pow(abs(wrist+6.),2.))+.6*exp(-.13*pow(abs(y-31.),2.)),arm);
+      tension+=.38*exp(-.32*pow(abs(collar+2.),2.));
       float edge=raglan+.52*seams*(1.-arm)+.5*stripe(line-1.25,.18)*side;
       float weave=grain.w;
       fabric*=1.+.16*weave+.14*fold*tension+.025*sin(.95*y+.48*z+.27*x);
-      float relief=mix(.123*tension*fold+.015*weave-.052*edge+.043*teeth+.15*slider,
+      float relief=mix(.143*tension*fold+.016*weave-.047*edge+.043*teeth+.15*slider+.076*zip*stripe(x,.33),
         .006*grain.z+.003*pigmentNoise,skin);
       fabric*=1.-.37*(1.-smoothstep(0.,6.,x))*smoothstep(-27.,-7.,y)*(1.-smoothstep(-5.,2.,y));
       fabric*=1.-.23*patchAt(vec2((x-14.5)*.35,(y-38.)*.26))*(1.-frontMask);
@@ -176,15 +196,15 @@ function textile(map,u,depth){
 }
 
 function pieces(geo,data){
-  for(const key of ['position','normal','uv','skinIndex','skinWeight','blinkDelta']){
-    if(data[key])geo.setAttribute(key,new T.BufferAttribute(data[key],key==='uv'?2:key.startsWith('skin')?4:3))
+  for(const key of ['position','normal','uv','makeupUV','skinIndex','skinWeight','blinkDelta']){
+    if(data[key])geo.setAttribute(key,new T.BufferAttribute(data[key],key==='uv'||key==='makeupUV'?2:key.startsWith('skin')?4:3))
   }
   geo.setIndex(new T.BufferAttribute(data.index,1))
   return geo
 }
-async function texture(data){
+async function texture(data,type='image/webp'){
   const img=new Image()
-  const url=URL.createObjectURL(new Blob([data],{type:'image/webp'}))
+  const url=URL.createObjectURL(new Blob([data],{type}))
   try{img.src=url;await img.decode()}finally{URL.revokeObjectURL(url)}
   const map=new T.Texture(img)
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
@@ -209,8 +229,10 @@ export async function athlete(bytes){
   const bones=Array.from({length:11},()=>new T.Bone())
   const matrices=bones.map(b=>b.matrixWorld)
   const rigging=new T.Skeleton(bones,bones.map(()=>new M()))
-  const hair=['pony','bun','bob'],names=['eyes','brows','lashes',...hair]
-  const maps=await Promise.all([parts.athlete,...names.map(k=>parts[k])].map(data=>texture(data.texture)))
+  const hair=['pony','bun','bob'],names=['eyes','lashes',...hair]
+  const [makeup,...maps]=await Promise.all([texture(parts.athlete.makeup,'image/png'),
+    ...[parts.athlete,...names.map(k=>parts[k])].map(data=>texture(data.texture))])
+  u.makeup=uniform(makeup)
   const coarse=pieces(new T.BufferGeometry(),parts.athlete)
   const visibility=Float32Array.from(atob(HD_VISIBILITY),c=>c.charCodeAt(0)/255)
   coarse.setAttribute('visibility',new T.BufferAttribute(visibility,1))
@@ -229,19 +251,11 @@ export async function athlete(bytes){
     const data=parts[name],eye=name==='eyes'
     const mat=new T.MeshStandardMaterial({map:maps[i+1],
       roughness:eye?.2:.56,side:T.DoubleSide,alphaTest:eye?.25:.34,alphaToCoverage:!eye})
-    if(name==='brows'||name==='lashes'){
+    if(name==='lashes'){
       mat.transparent=true;mat.depthWrite=false;mat.alphaTest=.035;mat.alphaToCoverage=false
-      mat.color.set(0x5c4033)
+      mat.color.set(0x211114)
     }
     if(eye)eyeMaterial(mat,iris)
-    if(name==='brows'){
-      const v=data.position
-      for(let j=0;j<v.length;j+=3){
-        const lift=Math.max(0,4.5-Math.abs(v[j]))*.148
-        v[j+1]+=lift
-        v[j+2]+=.66*lift
-      }
-    }
     if(hair.includes(name))hairMaterial(mat,name,sway,u.micro)
     if(name==='lashes')mat.onBeforeCompile=s=>{
       s.uniforms.blink=u.blink
@@ -249,6 +263,16 @@ export async function athlete(bytes){
     }
     const obj=detail[name]=new T.Mesh(pieces(new T.BufferGeometry(),data),mat)
     head.add(obj)
+  }
+  const locks=templeLocks(sway)
+  head.add(locks)
+  const hoop=new T.TorusGeometry(.55,.096,8,28)
+  const gold=new T.MeshStandardMaterial({color:0xe9b778,roughness:.23,metalness:.56})
+  for(const side of [-1,1]){
+    const earring=new T.Mesh(hoop,gold)
+    earring.position.set(side*7.02,62.95,4.54)
+    earring.rotation.y=side*.79
+    head.add(earring)
   }
   const source=[-1,1].map(sign=>['shoulder','elbow','hand','upper-leg','knee','ankle'].map(k=>{
     const [x,y,z]=joints['l-'+k]
@@ -283,7 +307,7 @@ export async function athlete(bytes){
     u.shape.value.set(shape.hip*p.pelvis/106-1,2.1+(p.buttSize-126)*.068+(p.buttDepth-109)*.06,0)
     u.headShape.value.set(p.faceWidth/100-1,p.jaw/100-1,0)
     sway.value.set(-motion[15]*14-motion[18]*7,1.4*Math.abs(motion[17]),-motion[17]*6-motion[20]*4).multiplyScalar(p.hairMotion/100)
-    u.blink.value=q?0:Math.max(0,Math.cos(1.81*time+1.4))**240
+    u.blink.value=.135+(q?0:.865*Math.max(0,Math.cos(1.81*time+1.4))**240)
     u.breathing.value=q?0:p.breath*.01*Math.sin(time*1.55)
     u.wrapLight.value=p.scattering*.01
     u.suit.value.set(p.tint)
@@ -293,11 +317,15 @@ export async function athlete(bytes){
     iris.value.set(p.eyeColor)
     u.roots.value.set(p.hairColor)
     u.bun.value=+(p.hairstyle==='bun')
+    locks.visible=p.hairstyle!=='bob'
+    locks.material.color.copy(u.roots.value).multiplyScalar(1.9)
+    locks.material.color.b*=.37
     for(const name of hair){
       const obj=detail[name]
       obj.visible=name===p.hairstyle
       obj.material.color.set(p.hairColor).multiplyScalar(3.5).addScalar(.018)
-      obj.material.color.b*=.62
+      obj.material.color.b*=.32
+      obj.material.color.r*=1.32
     }
     return arms
   }

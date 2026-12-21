@@ -3,9 +3,9 @@ import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {BufferAttribute,BufferGeometry,Matrix4,Vector3} from 'three'
-import {decodePack,validatePack,packName} from '../src/hdPack.js'
+import {readPack,decodePack,validatePack,packName} from '../src/hdPack.js'
 import {segmentMatrix} from '../src/athlete.js'
-import {refine,microSurface} from '../src/finish.js'
+import {refine,microSurface,templeLocks} from '../src/finish.js'
 import {pixelScale,pixelRatio,renderBudget} from '../src/renderBudget.js'
 import {readConfiguration} from '../src/share.js'
 
@@ -21,7 +21,7 @@ test('only verified pack bytes are accepted, including after offline storage',as
 })
 test('the fixed training suit and hair pack fits the rig and the 16-bit indices',()=>{
   const {parts}=decodePack(buffer)
-  assert.deepEqual(Object.keys(parts),['athlete','eyes','brows','lashes','pony','bun','bob'])
+  assert.deepEqual(Object.keys(parts),['athlete','eyes','lashes','pony','bun','bob'])
   for(const {position,normal,index,uv,texture,blinkDelta} of Object.values(parts)){
     const count=position.length/3
     assert.equal(normal.length,position.length)
@@ -80,7 +80,7 @@ test('HD visibility and refined edges preserve the athlete rig, seams and blink 
   const source=new BufferGeometry()
   source.setIndex(new BufferAttribute(athlete.index,1))
   source.setAttribute('visibility',new BufferAttribute(Float32Array.from(baked,v=>v/255),1))
-  for(const [key,width] of Object.entries({position:3,normal:3,skinWeight:4,skinIndex:4,blinkDelta:3,uv:2})){
+  for(const [key,width] of Object.entries({position:3,normal:3,skinWeight:4,skinIndex:4,blinkDelta:3,uv:2,makeupUV:2})){
     source.setAttribute(key,new BufferAttribute(athlete[key],width))
   }
   const fine=refine(source),count=fine.attributes.position.count
@@ -108,4 +108,41 @@ test('the HD fabric and skin fields are deterministic and filtered at distance',
   assert.equal(a.generateMipmaps,true)
   assert.deepEqual(a.image.data,b.image.data)
   assert.ok(a.image.data.some(x=>x!==a.image.data[0]))
+})
+
+test('portrait texture coordinates and loose strands fit the blinking mesh',()=>{
+  const {parts:{athlete:{position,makeup,makeupUV}}}=decodePack(buffer)
+  assert.deepEqual(Array.from(makeup.slice(0,8)),[137,80,78,71,13,10,26,10])
+  assert.equal(makeupUV.length,position.length*2/3)
+  assert.ok(makeupUV.every(n=>n>=0&&n<=1))
+  const {geometry}=templeLocks({value:new Vector3()})
+  const {freedom,normal}=geometry.attributes
+  assert.equal(freedom.count,normal.count)
+  assert.ok(freedom.array.every(v=>v>=0&&v<.1))
+  assert.ok(normal.array.every(Number.isFinite))
+  assert.ok(geometry.index.array.every(i=>i<normal.count))
+})
+
+test('HD auto-restore cannot download missing or damaged assets',async t=>{
+  const digest=createHash('sha256').update(bytes).digest('hex')
+  const document={baseURI:'https://example.org/lab/'}
+  const store=new Map()
+  const cache={match:key=>store.get(key)?.clone(),put:(k,v)=>store.set(k,v),keys:()=>[]}
+  const globals={document,caches:{open:async()=>cache},HD_HASH:digest,HD_SIZE:bytes.length}
+  Object.assign(globalThis,globals)
+  t.after(()=>{for(const key of Object.keys(globals))delete globalThis[key]})
+  const fetch=t.mock.method(globalThis,'fetch',async()=>new Response(bytes))
+  const restore=()=>readPack(undefined,{cacheOnly:true})
+  assert.equal(await restore(),null)
+  assert.equal((await readPack()).cached,true)
+  assert.equal((await restore()).cached,true)
+  const [key]=store.keys()
+  store.set(key,new Response(new Uint8Array(bytes.length)))
+  assert.equal(await restore(),null)
+  store.clear()
+  document.baseURI='file:///tmp/JiggleLab.html'
+  assert.equal(await restore(),null)
+  assert.equal((await readPack(new Blob([bytes]))).cached,true)
+  assert.equal((await restore()).cached,true)
+  assert.equal(fetch.mock.callCount(),1)
 })

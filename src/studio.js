@@ -1,4 +1,4 @@
-import {pixelRatio} from './renderBudget.js'
+import {pixelRatio,compactSurface,gpuTimer} from './renderBudget.js'
 import {athlete} from './athlete.js'
 import * as T from 'three'
 import {rooms} from './rooms.js'
@@ -109,6 +109,7 @@ function platform(){
 }
 export function studio(canvas,axes){
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
+ const timer=gpuTimer(renderer.getContext())
  const scene=new T.Scene(),root=new T.Group(),camera=new T.PerspectiveCamera(26,1,1,2000)
  const pelvis=new T.Group(),inversePelvis=new T.Matrix4()
  root.add(pelvis)
@@ -120,7 +121,22 @@ export function studio(canvas,axes){
  const seatMesh=new T.Mesh(new T.BoxGeometry(49,3,46),new T.MeshStandardMaterial({color:0x305868,roughness:.6}))
  pelvis.add(hips,cage,seatMesh)
  hips.visible=cage.visible=seatMesh.visible=false
- let lower,glutes=[],region='breasts'
+ let lower,glutes=[],region='breasts',compact=false,previousMode
+ let torsoSurface,legSurface
+ function replaceSurfaces(next){
+   compact=next
+   clothing.reset()
+   mesh.geometry.dispose()
+   model=createSculpture(bodies,torsoSurface,region==='full',compact)
+   mesh.geometry=model.geo
+   crop()
+   if(lower){
+     hips.geometry.dispose()
+     lower=createSculpture(glutes,legSurface,false,compact)
+     hips.geometry=lower.geo
+     lower.geo.boundingSphere.radius=105
+   }
+ }
  function crop(){
    if(!combined(region))return
    const indices=model.geo.index.array,y=model.geo.attributes.original
@@ -139,7 +155,8 @@ export function studio(canvas,axes){
    if(!surface)crop()
    hips.geometry.dispose()
    hips.visible=!!next.length
-   lower=next.length?createSculpture(next,surface||hipSurface(p,next)):null
+   legSurface=next.length?(surface||hipSurface(p,next,true)):null
+   lower=legSurface?createSculpture(next,legSurface,false,compact):null
    if(lower){
      hips.geometry=lower.geo
      bindWire(cage,glutes)
@@ -225,9 +242,12 @@ export function studio(canvas,axes){
  }
  viewpoint('default')
  new ResizeObserver(resize).observe(canvas);resize()
- function rebuild(next,surface,full=region==='full'){
+ function rebuild(next,surface,full=region==='full',light=compact){
+   compact=light
    upper.reset()
-   bodies=next;model=createSculpture(bodies,surface||(full?prepareSurface(next,true):undefined),full)
+   bodies=next
+   torsoSurface=surface||prepareSurface(next,full,true)
+   model=createSculpture(next,torsoSurface,full,compact)
    bodies.forEach((b,i)=>material.uniforms.apex.value[i].fromArray(b.rest,b.tip))
    // Keep the band below the rest surface, including on low-set, fuller shapes.
    let hem=-3.6
@@ -252,6 +272,15 @@ export function studio(canvas,axes){
    p=gait(p)
    setLights(p,material.uniforms,camera)
    const detailed=!!(full&&hd&&display.hd&&!display.heat&&!display.wire)
+   // A fitted garment keeps its topology through drags, recording and replay.
+   // Auto may change resolution freely, but never refits a garment mid-stride.
+   const dressed=p.cloth||p.pasties||p.bottom!=='none'
+   if(!detailed&&!display.lockMesh&&!pull&&!pads.length){
+     const change=!dressed||previousMode!==display.quality
+     const light=compactSurface(display.quality,region,distance,quality,compact)
+     if(change&&light!==compact)replaceSurfaces(light)
+     previousMode=display.quality
+   }
    if(full&&!detailed&&!avatar)avatar=character(root)
    if(avatar)avatar.body.visible=full&&!detailed
    if(hd){
@@ -375,7 +404,9 @@ export function studio(canvas,axes){
        m.receiveShadow=!!m.material.isMeshStandardMaterial
      }
    })
+   const sample=timer.begin(performance.now())
    render(scene,camera,p,aim)
+   if(sample)timer.end()
  }
  // Plot a rolling second of torso-relative surface displacement in 3D.
  const trails=arrows.map((_,i)=>{
@@ -430,7 +461,7 @@ export function studio(canvas,axes){
    return frame.worldToLocal(pick(e).ray.intersectPlane(plane,new V()))
  }
  const handles=poseHandles(root,ground,pick,camera)
- return {installHD,handles,root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
+ return {timer,installHD,handles,root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
    rotate(dx,dy){yaw-=dx*.009;pitch=clamp(pitch+dy*.009,-1.54,1.54);cameraUpdate()},
    zoom(d){distance=clamp(distance*Math.exp(.001*d),.43,1.75);cameraUpdate()}}
 }

@@ -152,7 +152,7 @@ export function layers(root,uniforms){
           combined(p.region)&&[1,6,7,8].includes(item.id)?.76:0)
         tailor(layer,item,uniforms.apex.value,uniforms.hem.value)
         outer.geometry=layer.geo
-        top=new Drape(layer,item,false,combined(p.region)&&[1,6,7,8].includes(item.id)?2:undefined)
+        top=new Drape(layer,item,false,combined(p.region)&&[1,6,7,8].includes(item.id)?(source.userData.compact?2.55:2):undefined)
         if(hasClasp(item.id))top.join=seam(layer.geo,uniforms.hem.value)
         top.contact=new SkinContact(source,uniforms.apex.value)
         if(item.skirt&&!combined(p.region)){

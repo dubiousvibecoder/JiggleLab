@@ -1,3 +1,4 @@
+import {compileKernels} from './tools/compile-kernels.mjs'
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
 import {readdirSync} from 'node:fs'
@@ -6,7 +7,8 @@ const options={bundle:true,minify:true,write:false,legalComments:'none',format:'
 const worker=await build({...options,entryPoints:['src/resize.js']})
 const athlete=read('assets/athlete-v1.bin')
 const digest=createHash('sha256').update(athlete).digest('hex')
-const js=await build({...options,entryPoints:['src/main.js'],define:{HD_VISIBILITY:JSON.stringify(read('assets/visibility.bin').toString('base64')),HD_HASH:JSON.stringify(digest),HD_SIZE:String(athlete.length),RESIZE_SOURCE:JSON.stringify(worker.outputFiles[0].text)}})
+const kernels=await compileKernels()
+const js=await build({...options,entryPoints:['src/main.js'],define:{KERNELS:JSON.stringify(kernels.toString('base64')),HD_VISIBILITY:JSON.stringify(read('assets/visibility.bin').toString('base64')),HD_HASH:JSON.stringify(digest),HD_SIZE:String(athlete.length),RESIZE_SOURCE:JSON.stringify(worker.outputFiles[0].text)}})
 const fonts=['latin','cyrillic'].map(lang=>`@font-face{font-family:Manrope;font-weight:200 800;src:url(data:font/woff2;base64,${read('node_modules/@fontsource-variable/manrope/files/manrope-'+lang+'-wght-normal.woff2').toString('base64')});unicode-range:${lang==='latin'?'U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212':'U+0400-04FF'}}`).join('')
 const licenses=['three','lucide','@fontsource-variable/manrope'].map(pkg=>read('node_modules/'+pkg+'/LICENSE','utf8')).join('\n')
 // Hash the same text on Windows and Linux, even with mixed editor line endings.

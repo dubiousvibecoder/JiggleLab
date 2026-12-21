@@ -1,4 +1,5 @@
-import {renderBudget,pixelScale} from './renderBudget.js'
+import {kernels} from './kernels.js'
+import {renderBudget,pixelScale,compactSurface} from './renderBudget.js'
 import {graphics} from './graphics.js'
 import {newHipDrive,positionRig,lowerOutfit,hipBodies,hipParameters,contactHips,advanceLegs} from './hips.js'
 import {BodyDynamics} from './dynamics.js'
@@ -19,7 +20,7 @@ import {readConfiguration} from './share.js'
 
 const shared=peer?window.frameElement.initialB:readConfiguration(location.hash)
 const phone=new PhoneMotion()
-const p={...initial,...shared},state={lower:[],bodies:[],replay:false},display={wire:false,heat:false,vectors:false,paths:false}
+const p={...initial,...shared},state={lower:[],bodies:[],replay:false},display={quality:'auto',wire:false,heat:false,vectors:false,paths:false}
 const scene=studio($('view'),$('axes')),root=scene.root
 const controller=controls(scene,$('view'),p,state,notice)
 let playing=true,recording=false,time=0,phase=0,credit=0,changed=0
@@ -184,7 +185,7 @@ function buildLower(){
  region=p.region
  state.lower=region==='breasts'?[]:hipBodies(p)
  scene.setLower(state.lower,p)
- if(switched){$('camera').value='default';scene.viewpoint('default')}
+ if(switched){restoreHD();$('camera').value='default';scene.viewpoint('default')}
 
 }
 let worker,pending,revision=0,workerFailed=false
@@ -192,7 +193,7 @@ function rebuild(keepMotion=false){
  revision++
  frames=[];exitReplay()
  state.bodies=[-1,1].map(s=>new Tissue(p,s))
- scene.rebuild(state.bodies,undefined,p.region==='full')
+ scene.rebuild(state.bodies,undefined,p.region==='full',compactSurface(display.quality,p.region,1,1))
  buildLower()
  reset(keepMotion);changed=0
 }
@@ -207,7 +208,8 @@ function requestSurface(lower=false){
      worker.onmessage=({data})=>{
        const job=pending
        pending=null
-       if(job.revision!==revision)return
+       if(!job||job.revision!==revision)return
+       if(data.failed){worker.onerror();return}
        const next=job.params.lower?hipBodies(job.params):[-1,1].map(side=>new Tissue(job.params,side))
        next.forEach((b,i)=>{
          const previous=(job.params.lower?state.lower:state.bodies)[i]
@@ -256,7 +258,7 @@ function change(key){
  return true
 }
 const panels=ui(p,change,values=>{poses.close(false);exitReplay();Object.assign(p,{fit:0,peeled:0},values);rebuild()},phone)
-graphics(p,display,scene,controller,panels,notice)
+const restoreHD=graphics(p,display,scene,controller,panels,notice,peer)
 let prior
 const poses=editor(scene,peer,{
  pause,
@@ -367,13 +369,14 @@ function advance(dt){
 }
 const budget=renderBudget(matchMedia('(pointer:coarse)').matches)
 let quality=1,automatic=1,lastView=''
-let last=performance.now(),stats=last,count=0,chartAt=-1
+let last=performance.now(),stats=last,count=0,chartAt=-1,work=0
 function frame(now){
+ const start=performance.now()
  const view=[p.region,display.hd,display.quality,p.locationSet,p.shadows,p.mirror,!!p.aperture,!!p.occlusion].join('/')
  if(lastView!==view){
-   lastView=view;budget.reset();automatic=1;count=0;stats=now
+   lastView=view;budget.reset();automatic=1;count=0;stats=now;work=0
  }
- const nextQuality=p.region==='full'?pixelScale(display.quality,automatic):state.lower.length?automatic:1
+ const nextQuality=pixelScale(display.quality,automatic)
  if(quality!==nextQuality){quality=nextQuality;scene.quality(quality)}
  const elapsed=Math.max(0,Math.min(state.lower.length?.042:.075,(now-last)/1000));last=now
  if(region!==p.region||(lowerDirty&&now>=lowerDirty)){
@@ -410,7 +413,9 @@ function frame(now){
    if(q||current.region==='full')setPose(a)
  }
  scene.paths(display.paths,state.replay?frames:samples,state.replay?index:samples.length-1,time)
+ display.lockMesh=recording||frames.length>0||state.replay
  scene.draw(current,display,controller.pads,state.replay?current.swing:swing,time,drive,controller.pull,state.replay?current.fabric:resumeFabric,clothInertia,current.legs||legs,current.seat??seat,hipInertia,hipDrive,current.phase??phase,a,q,current.secondaryPose||dynamics.x)
+ work+=performance.now()-start
  compare.render(()=>({...motionSnapshot(current,q),steps:substeps}))
  substeps.length=0
  capture?.()
@@ -421,7 +426,7 @@ function frame(now){
  }
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  $('timer').textContent=pad(time/60)+':'+pad(time%60)+'.'+pad(time*100%100)
- if(now-chartAt>40&&!$('chart').hidden){
+ if(now-chartAt>40&&!$('chart').hidden&&!$('chart').classList.contains('mini')){
    plot(state.replay?frames.slice(0,index+1).map(f=>f.sample).filter(Boolean):samples,time)
    chartAt=now
  }
@@ -429,11 +434,11 @@ function frame(now){
    const fps=count*1000/(now-stats)
    $('fps').textContent=Math.round(fps)+' FPS'
    automatic=budget.sample(fps)
-   if(p.region==='full'){
-     const canvas=$('view')
-     $('renderStats').textContent=Math.round(fps)+' FPS · '+canvas.width+' × '+canvas.height+' · target '+budget.target
-   }
-   count=0;stats=now
+   const canvas=$('view')
+   $('renderStats').textContent=Math.round(fps)+' FPS · '+canvas.width+' × '+canvas.height+' · target '+budget.target+(kernels?' · WASM':' · JS')
+   const gpu=scene.timer.ms
+   $('timeStats').textContent='CPU '+(work/count).toFixed(1)+' ms · GPU '+(gpu===null?'n/a':gpu.toFixed(1)+' ms')
+   count=0;stats=now;work=0
  }
  if(!peer)requestAnimationFrame(frame)
 }

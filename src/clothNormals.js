@@ -1,5 +1,7 @@
+import {kernels} from './kernels.js'
 // Area weighted cloth normals. Reuse the geometry's buffers each frame.
 export function clothNormals(geo){
+  if(kernels?.normals(geo))return
   const n=geo.attributes.normal.array,x=geo.attributes.position.array,t=geo.index.array
   n.fill(0)
   for(let j=0;j<t.length;j+=3){

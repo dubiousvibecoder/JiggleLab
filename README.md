@@ -82,11 +82,15 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 ![JiggleLab desktop workspace with the live displacement chart, model controls and settings](docs/media/studio.jpg)
 
+## Frame rate
+
+Open **Settings → Graphics** in any view. **Auto** adjusts resolution and surface detail, **Performance** favors smooth playback and **High** keeps the dense mesh. The panel reports FPS, CPU time and GPU time when supported. [Choosing a quality mode](GUIDE.md#frame-rate-and-quality)
+
 ## HD athlete
 
-Select **Full body → Settings → Graphics → Load HD** to study a stride in a neutral studio. The optional 2.36 MB pack adds a detailed adult model with a fixed training suit, animated eyes and hair. The web app saves it for offline reuse when storage is available. For the single-file edition, [download the pack](https://github.com/dubiousvibecoder/JiggleLab/raw/refs/heads/main/assets/athlete-v1.bin) separately and select **Open HD pack**. [Graphics controls](GUIDE.md#hd-athlete-and-graphics) · [Asset credits](assets/README.md)
+Select **Full body → Settings → Graphics → Load HD** to study a stride in a neutral studio. The optional 4.75 MB pack includes a sculpted face, smoky eye makeup, rose lipstick, animated hair and a fixed graphite training suit. When browser storage is available, Full body remembers the choice and reopens the model offline. For the single-file edition, [download the pack](https://github.com/dubiousvibecoder/JiggleLab/raw/refs/heads/main/assets/athlete-v1.bin) separately and select **Open HD pack**. [Graphics controls](GUIDE.md#hd-athlete-and-graphics) · [Asset credits](assets/README.md)
 
-Choose **High** for close-ups and **Auto** for adaptive resolution. The two portraits show the same frame before and after the material and lighting update. [View the athlete from three angles](docs/media/studio-views.jpg) · [See the Graphics panel](docs/media/athlete.jpg)
+Choose **High** for close-ups and **Auto** for adaptive resolution. The two portraits show the same frame before and after the face, hair and suit update. [View the athlete from three angles](docs/media/studio-views.jpg) · [See the Graphics panel](docs/media/athlete.jpg)
 
 ![HD portrait in Neutral studio, previous rendering on the left and updated rendering on the right](docs/media/studio-comparison.jpg)
 

@@ -30,15 +30,30 @@ After the build, run `node tools/measure-render.mjs` with Chrome or set `CHROME_
 | Headless Chromium, software WebGL | Draw calls | Triangles | Buffer source bytes/frame |
 | --- | ---: | ---: | ---: |
 | Standard at ca237c1 | 105 | 298,888 | 3,311,588 |
-| Standard with batching | 97 | 298,900 | 2,952,692 |
-| HD with fixed training suit, Auto | 26 | 38,272 | 0 |
-| HD with fixed training suit, High | 26 | 106,384 | 0 |
+| Standard with batching at fd7042f | 97 | 298,900 | 2,952,692 |
+| Standard with compact surfaces, Auto | 97 | 150,626 | 808,272 |
+| HD with portrait and loose strands, Auto | 27 | 45,912 | 0 |
+| HD with portrait and loose strands, High | 27 | 114,024 | 0 |
 
 The HD path animates the mesh using GPU skinning and uniform updates. It skips the standard garment solve. The capture used headless Chromium 156 on Linux with SwiftShader. Automatic resolution produced a 648 px wide drawing buffer at the baseline and 619 × 482 for the current standard and HD runs. High used 1143 × 890. The main HD body mesh grew from 22,704 to 90,816 triangles, with the rest of the scene unchanged. The viewport stayed fixed. These geometry counts cannot predict hardware FPS. For hardware testing, record the device, browser, viewport, mode, render resolution and sustained FPS. Use a 1080p viewport on the RTX 4060 Laptop and test the phone in both orientations. Repeat with the mirror enabled.
 
+### Measuring CPU work
+
+Run `node tools/measure-cpu.mjs` with the same browser configuration. It builds a temporary in-memory bundle, replaces the last rendering pass with a no-op and drives the simulation clock at 60 Hz. The script sets a 1280 × 720 viewport, warms up for 45 frames and samples 100 more. It covers flat walking at the default solver settings. Full body uses the sports top and leggings or the HD pack's fixed suit. Each number is the elapsed CPU time per frame in milliseconds on Linux with headless Chromium 156. The two runs used the same machine and harness. Results vary with CPU load.
+
+| View | Median at fd7042f | Median with Auto and WASM | 95th percentile with Auto and WASM |
+| --- | ---: | ---: | ---: |
+| Breasts | 3.8 | 3.1 | 4.2 |
+| Butt | 7.1 | 2.9 | 3.9 |
+| Breasts & Butt | 10.9 | 4.4 | 6.4 |
+| Full body, standard | 43.3 | 14.8 | 20.9 |
+| Full body, HD | 2.7 | 2.6 | 3.6 |
+
+These CPU samples exclude rasterization, GPU uploads and display synchronization. The 95th percentile for standard Full body still exceeds the 16.7 ms frame budget for 60 FPS. Measure live playback on the intended device before making frame rate claims. The live Graphics panel includes render submission time in its CPU figure and samples GPU time separately through `EXT_disjoint_timer_query_webgl2` where supported.
+
 ## Local development
 
-Use the same commands on Windows, macOS or Linux. If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm`.
+The build uses the locked AssemblyScript development dependency to compile `tools/kernels.ts` into the embedded WebAssembly module. No separate compiler install is needed. Use the same commands on Windows, macOS or Linux. If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm`.
 
 ```sh
 npm ci

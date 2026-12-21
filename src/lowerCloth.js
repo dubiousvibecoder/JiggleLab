@@ -74,6 +74,26 @@ const clearance={
 
 export function lowerClothing(root){
   const mat=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true})
+  // Resolve narrow stripes per pixel even on a coarse panel.
+  const stripes={value:0}
+  mat.onBeforeCompile=s=>{
+    s.uniforms.stripes=stripes
+    const coords='varying vec3 panelPoint;\n'
+    s.vertexShader=coords+'attribute vec3 original;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n panelPoint=original;')
+    s.fragmentShader=coords+'uniform float stripes;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(stripes>0.){
+        float x=abs(panelPoint.x),z=abs(panelPoint.z),y=panelPoint.y;
+        float aa=max(.04,fwidth(panelPoint.z)*.6);
+        float line=(1.-smoothstep(1.-aa,1.+aa,z))*smoothstep(11.8,12.2,x);
+        float pipe=abs(z-2.3-.6*sin(y*.12));
+        float accent=(1.-smoothstep(.25-aa,.25+aa,pipe))*smoothstep(13.8,14.2,x);
+        accent*=step(1.5,stripes)*(1.-smoothstep(-24.2,-23.8,y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*1.72,line);
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*2.1,accent);
+      }`)
+  }
   const mesh=new T.Mesh(new T.BufferGeometry(),mat)
   mesh.visible=false;root.add(mesh)
   const fill=new T.DirectionalLight(0xd0eafa,1.55)
@@ -94,7 +114,8 @@ export function lowerClothing(root){
       const layer=loose?skirt(source,name):cutSurface(source,lowerPattern(name))
       const geo=mesh.geometry=layer.geo
       geo.setAttribute('color',new T.BufferAttribute(layer.base.slice(),3))
-      drape=new Drape(layer,{id:loose?6:name==='harness'?4:1},loose,name==='harness'?1.65:2.25)
+      const wide=source.userData.compact&&['jeans','leggings'].includes(name)
+      drape=new Drape(layer,{id:loose?6:name==='harness'?4:1},loose,name==='harness'?1.65:wide?3.1:2.25)
       drape.contact=new SkinContact(source)
       for(let i=0;i<drape.anchor.length;i+=3)drape.anchor[i]=clamp((drape.rest[i+1]-waist(name)+5)/4,0,1)
       fill.visible=mesh.visible=true
@@ -110,6 +131,7 @@ export function lowerClothing(root){
     if(replay)drape.restore(replay.data,params)
     else for(let i=0;i<steps;i++)drape.step(elapsed/steps,params,drive,pull,inertia)
     drape.render(params,removal,clearance,false)
+    stripes.value=heat?0:name==='leggings'?2:name==='sport'?1:0
     mat.color.set(heat?'#ffffff':full?p.tint:p.bottomTint)
     mat.roughness=['rubber','suit'].includes(name)?.15:name==='harness'?.35:.76
     // Ordinary panel colors are a function of rest coordinates only.
@@ -117,15 +139,13 @@ export function lowerClothing(root){
     previousHeat=heat
     const {original,edge,color,tension}=mesh.geometry.attributes
     for(let i=0;i<color.count;i++){
-      const x=Math.abs(original.getX(i)),y=original.getY(i),z=original.getZ(i)
+      const x=Math.abs(original.getX(i)),y=original.getY(i)
       const band=edge.getX(i),stress=Math.min(1,tension.getX(i)*5)
-      const stripe=(name==='sport'||name==='leggings')&&x>12&&Math.abs(z)<1
       const seam=band<.72||Math.abs(y-waist(name)+2.1)<.23
       const denim=name==='jeans'?.14*Math.sin(x*8+y*6):0
       const panel=name==='leggings'&&y<-24&&x>14
-      const piping=panel&&Math.abs(Math.abs(z)-2.3-.6*Math.sin(y*.12))<.25
       const knit=name==='leggings'?.024*Math.cos(3*x-4*y):0
-      const light=(piping?2.1:stripe?1.72:seam?.54:panel?.82:1)+denim+knit
+      const light=(seam?.54:panel?.82:1)+denim+knit
       if(heat)color.setXYZ(i,.1+stress,.67-.36*stress,.85-.68*stress)
       else color.setXYZ(i,light,light,light)
     }
