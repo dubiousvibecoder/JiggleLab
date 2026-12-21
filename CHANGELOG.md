@@ -2,6 +2,11 @@
 
 [Project](README.md) · [Roadmap](ROADMAP.md) · [Full commit history](https://github.com/dubiousvibecoder/JiggleLab/commits/main/)
 
+## 2026-12-21
+
+- Added the optional [HD athlete and neutral studio](GUIDE.md#hd-athlete-and-graphics), a fixed training suit, animated hair and blinking. The pack supports offline caching or local import.
+- Added Auto, Performance and High rendering modes with live FPS and resolution. Instanced repeated props, reused garment colors and skipped hidden model updates in HD.
+
 ## 2026-12-20
 
 ### Body dynamics, appearance and scenes

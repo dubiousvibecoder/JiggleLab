@@ -73,7 +73,10 @@ export function lights(scene,renderer){
   const warm=new T.Color(0xffd2ab),cool=new T.Color(0xbedaff)
   return (p,uniforms,camera)=>{
     const theta=p.azimuth*Math.PI/180
-    sky.intensity=2.1*p.fillLight/100
+    const studio=p.region==='full'&&p.locationSet==='neutral'
+    sky.groundColor.set(studio?0xbabcc1:0x7ca5c6)
+    rim.color.set(studio?0xfff7ef:0x87cbff)
+    sky.intensity=(studio?1.98:2.1)*p.fillLight/100
     key.intensity=1.9*p.keyLight/100
     rim.intensity=p.fillLight*.009
     const soft=p.region==='full'&&p.shadows==='soft'

@@ -60,6 +60,14 @@ The build embeds the resize worker as source text. During a slider drag, the mai
 - [editor.js](src/editor.js) and [handles.js](src/handles.js) edit one timeline per slot. Named poses and keys use local storage under `jl-editor-1-a` and `jl-editor-1-b`. Replay snapshots include joint targets.
 - [comparison.js](src/comparison.js) loads the same embedded bundle into an on-demand local frame. A draws B in the same animation callback. Optional sync transmits motion samples to the separate solver. [video.js](src/video.js) composites the WebGL buffers before presentation and uses MediaRecorder for local download.
 
+## Optional athlete renderer
+
+[graphics.js](src/graphics.js) keeps the quality mode and HD selection outside the shareable settings. [hdPack.js](src/hdPack.js) checks the byte count and SHA-256 from the build before interpreting any mesh data. The web edition checks a scoped Cache Storage entry keyed by the digest first. The model is never part of service worker installation. Cache failure allows an in-memory session. The portable edition accepts the same file through a file picker.
+
+[athlete.js](src/athlete.js) maps the existing IK endpoints to eleven transforms for GPU skinning. The training suit takes the four settled-relative marker displacements, secondary motion, breathing and body proportions as shader inputs. Eyelids and lashes share a blink signal. The normal solver, charts and recording clock continue. While this mesh is active the standard surface and clothing updates are skipped. Fine cloth contact and heat or wire overlays use standard geometry.
+
+[renderBudget.js](src/renderBudget.js) caps pixel count and uses separate thresholds for reducing and restoring resolution. Fixed-step integration stays independent of this feedback. Static room objects with matching geometry and materials share instanced draws within each removable wall.
+
 ## State and privacy
 
 - **Presets** use the browser's `jigglelab.presets` local storage key with a legacy `forma.presets` fallback.
@@ -75,6 +83,7 @@ The build embeds the resize worker as source text. During a slider drag, the mai
 | Output | Purpose |
 | --- | --- |
 | [JiggleLab.html](JiggleLab.html) | Portable, single-file edition with an inline favicon. No install script or service worker registration. |
+| [assets/athlete-v1.bin](assets/README.md) | Optional HD mesh and textures. The build copies the pack into the site separately. |
 | [dist/](dist/) | Static Pages site containing the web edition, manifest, icons, social image and worker. The worker versions its cache using the page, worker source and icon assets. |
 | [Trajectories.html](Trajectories.html) | Separate, checked-in analysis report. The normal app build does not regenerate this file. |
 

@@ -1,3 +1,5 @@
+import {renderBudget,pixelScale} from './renderBudget.js'
+import {graphics} from './graphics.js'
 import {newHipDrive,positionRig,lowerOutfit,hipBodies,hipParameters,contactHips,advanceLegs} from './hips.js'
 import {BodyDynamics} from './dynamics.js'
 import {bodyOptions,lookDefaults,artOptions,sceneDefaults} from './appearance.js'
@@ -254,6 +256,7 @@ function change(key){
  return true
 }
 const panels=ui(p,change,values=>{poses.close(false);exitReplay();Object.assign(p,{fit:0,peeled:0},values);rebuild()},phone)
+graphics(p,display,scene,controller,panels,notice)
 let prior
 const poses=editor(scene,peer,{
  pause,
@@ -313,11 +316,12 @@ $('camera').onchange=()=>{
  scene.viewpoint($('camera').value)
 }
 $('focus').onclick=()=>{$('camera').value='default';$('camera').onchange()}
-for(const key of ['surface',...Object.keys(display)])$(key).onclick=()=>{
- if(key==='surface')Object.keys(display).forEach(k=>display[k]=false)
+const overlays=['wire','heat','vectors','paths']
+for(const key of ['surface',...overlays])$(key).onclick=()=>{
+ if(key==='surface')overlays.forEach(k=>display[k]=false)
  else display[key]=!display[key]
- for(const [k,v] of Object.entries(display))$(k).classList.toggle('selected',v)
- $('surface').classList.toggle('selected',!Object.values(display).some(Boolean))
+ for(const k of overlays)$(k).classList.toggle('selected',display[k])
+ $('surface').classList.toggle('selected',!overlays.some(k=>display[k]))
  $('scale').hidden=!display.heat
 }
 $('play').onclick=()=>{
@@ -361,9 +365,15 @@ function advance(dt){
    if(time-recordTime>=30){stopRecord();notice('Recorded 30 s')}
  }
 }
-let quality=1,nextQuality=1
+const budget=renderBudget(matchMedia('(pointer:coarse)').matches)
+let quality=1,automatic=1,lastView=''
 let last=performance.now(),stats=last,count=0,chartAt=-1
 function frame(now){
+ const view=[p.region,display.hd,display.quality,p.locationSet,p.shadows,p.mirror,!!p.aperture,!!p.occlusion].join('/')
+ if(lastView!==view){
+   lastView=view;budget.reset();automatic=1;count=0;stats=now
+ }
+ const nextQuality=p.region==='full'?pixelScale(display.quality,automatic):state.lower.length?automatic:1
  if(quality!==nextQuality){quality=nextQuality;scene.quality(quality)}
  const elapsed=Math.max(0,Math.min(state.lower.length?.042:.075,(now-last)/1000));last=now
  if(region!==p.region||(lowerDirty&&now>=lowerDirty)){
@@ -411,15 +421,18 @@ function frame(now){
  }
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  $('timer').textContent=pad(time/60)+':'+pad(time%60)+'.'+pad(time*100%100)
- if(now-chartAt>40){
+ if(now-chartAt>40&&!$('chart').hidden){
    plot(state.replay?frames.slice(0,index+1).map(f=>f.sample).filter(Boolean):samples,time)
    chartAt=now
  }
  if(++count&&now-stats>800){
    const fps=count*1000/(now-stats)
    $('fps').textContent=Math.round(fps)+' FPS'
-   const next=state.lower.length?Math.max(.68,Math.min(1,quality+(fps<48?-.16:fps>72?.08:0))):1
-   nextQuality=next
+   automatic=budget.sample(fps)
+   if(p.region==='full'){
+     const canvas=$('view')
+     $('renderStats').textContent=Math.round(fps)+' FPS · '+canvas.width+' × '+canvas.height+' · target '+budget.target
+   }
    count=0;stats=now
  }
  if(!peer)requestAnimationFrame(frame)

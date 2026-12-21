@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url'
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg'
+  '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.bin': 'application/octet-stream'
 }
 
 // The Pages build is flat. Serve only its public assets on the loopback interface.

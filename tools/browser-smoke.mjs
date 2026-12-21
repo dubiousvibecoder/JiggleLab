@@ -38,6 +38,8 @@ try {
   const host = await preview()
   server = host.server
   const mobile = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true})
+  let downloads = 0
+  mobile.on('request', req => { if (req.url().includes('athlete-v1.bin')) downloads++ })
   const {page} = await open(mobile, host.url)
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await page.locator('#region').selectOption('both')
@@ -93,6 +95,30 @@ try {
   assert.equal(await studio.locator('#locationSet').inputValue(), 'home')
   assert.equal(await studio.locator('#censor').isChecked(), true)
   console.log('Offline portrait, mirror, shadows and lens effects rendered.')
+  assert.equal(downloads, 0)
+  await cached.page.close()
+  await mobile.setOffline(false)
+  const hdURL = host.url + '#jl=1&region=full&mode=heels'
+  for (const offline of [false, true]) {
+    await mobile.setOffline(offline)
+    const {page: athlete} = await open(mobile, hdURL)
+    await athlete.locator('#dock [data-panel="settings"]').tap()
+    assert.equal(downloads, Number(offline))
+    await athlete.locator('#hdLoad').tap()
+    await athlete.waitForFunction(() => document.querySelector('#hdStatus').textContent.includes('saved offline'))
+    await running(athlete)
+    assert.equal(downloads, 1)
+    assert.equal(await athlete.locator('#locationSet').inputValue(), 'neutral')
+    await athlete.locator('#quality').selectOption('eco')
+    await athlete.locator('#wire').evaluate(button => button.click())
+    await running(athlete)
+    await athlete.locator('#surface').evaluate(button => button.click())
+    await running(athlete)
+    await athlete.locator('#hdLoad').tap()
+    assert.equal(await athlete.locator('#hdLoad').textContent(), 'Use HD')
+    await athlete.close()
+  }
+  console.log('HD loaded on request and reopened offline without another request.')
   assert.deepEqual(errors, [])
 } finally {
   if (errors.length) console.error(errors)

@@ -4,7 +4,9 @@ import {readdirSync} from 'node:fs'
 import {readFileSync as read,writeFileSync,mkdirSync,copyFileSync,cpSync} from 'node:fs'
 const options={bundle:true,minify:true,write:false,legalComments:'none',format:'iife',target:['safari16','chrome100','firefox110']}
 const worker=await build({...options,entryPoints:['src/resize.js']})
-const js=await build({...options,entryPoints:['src/main.js'],define:{RESIZE_SOURCE:JSON.stringify(worker.outputFiles[0].text)}})
+const athlete=read('assets/athlete-v1.bin')
+const digest=createHash('sha256').update(athlete).digest('hex')
+const js=await build({...options,entryPoints:['src/main.js'],define:{HD_HASH:JSON.stringify(digest),HD_SIZE:String(athlete.length),RESIZE_SOURCE:JSON.stringify(worker.outputFiles[0].text)}})
 const fonts=['latin','cyrillic'].map(lang=>`@font-face{font-family:Manrope;font-weight:200 800;src:url(data:font/woff2;base64,${read('node_modules/@fontsource-variable/manrope/files/manrope-'+lang+'-wght-normal.woff2').toString('base64')});unicode-range:${lang==='latin'?'U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212':'U+0400-04FF'}}`).join('')
 const licenses=['three','lucide','@fontsource-variable/manrope'].map(pkg=>read('node_modules/'+pkg+'/LICENSE','utf8')).join('\n')
 // Hash the same text on Windows and Linux, even with mixed editor line endings.
@@ -26,3 +28,4 @@ for(const name of assets)hash.update(name).update(read('src/icons/'+name))
 writeFileSync('dist/sw.js',workerSource.replace('__VERSION__',hash.digest('hex').slice(0,16))
   .replace('__ASSETS__',JSON.stringify(['./',...assets])))
 copyFileSync('docs/media/social-preview.jpg','dist/social-preview.jpg')
+writeFileSync('dist/athlete-v1.bin',athlete)

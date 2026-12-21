@@ -23,6 +23,18 @@ See [OpenAI's environment setup guide](https://learn.chatgpt.com/docs/environmen
 
 > Start from the latest main in dubiousvibecoder/JiggleLab. Improve the readability of the two-region chart on a 390 px screen. Keep the desktop layout. Follow AGENTS.md, test the changed UI and open a draft PR with the results. Leave production unchanged.
 
+## Measuring graphics
+
+After the build, run `node tools/measure-render.mjs` with Chrome or set `CHROME_PATH` to a Chromium executable. The script counts WebGL submissions for **Full body**, walking in heels in Photo studio at a 1280 × 800 viewport. It reports the upper median of ten frames after ten warm-up frames. Counts include instances. Buffer bytes refer to the source views passed to `bufferSubData`. Uniforms and texture transfers are outside this counter.
+
+| Headless Chromium, software WebGL | Draw calls | Triangles | Buffer source bytes/frame |
+| --- | ---: | ---: | ---: |
+| Standard at ca237c1 | 105 | 298,888 | 3,311,588 |
+| Standard with batching | 97 | 298,900 | 2,952,692 |
+| HD with fixed training suit | 26 | 38,272 | 0 |
+
+The HD path animates the mesh using GPU skinning and uniform updates. It skips the standard garment solve. The capture used headless Chromium 156 on Linux with SwiftShader. Automatic resolution produced a 648 px wide drawing buffer at the baseline and 619 px for both updated modes. The viewport stayed fixed. These geometry counts cannot predict hardware FPS. For hardware testing, record the device, browser, viewport, mode, render resolution and sustained FPS. Use a 1080p viewport on the RTX 4060 Laptop and test the phone in both orientations. Repeat with the mirror enabled.
+
 ## Local development
 
 Use the same commands on Windows, macOS or Linux. If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm`.

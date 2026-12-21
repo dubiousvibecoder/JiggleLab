@@ -19,7 +19,7 @@ export const artOptions={
 export const palettes={skinColor:'Skin tone',hairColor:'Hair color',eyeColor:'Eye color'}
 export const menus={
   hairstyle:{pony:'Ponytail',bun:'High bun',bob:'Bob'},
-  locationSet:{none:'Grid',photo:'Photo studio',gym:'Gym',home:'Loft'},
+  locationSet:{none:'Grid',neutral:'Neutral studio',photo:'Photo studio',gym:'Gym',home:'Loft'},
   mirror:{off:'Off',left:'Left',right:'Right'},
   shadows:{off:'Contact only',soft:'Soft shadows'}
 }

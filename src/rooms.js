@@ -140,8 +140,48 @@ function photo(g){
   }
 }
 
+// Instance static props in each wall's local coordinates. Keep the wall
+// groups separate so the orbit camera and mirror can cut them away independently.
+function batch(root,skip=[]){
+  root.updateWorldMatrix(true,true)
+  const inverse=root.matrixWorld.clone().invert(),batches=new Map()
+  function collect(obj){
+    if(skip.includes(obj))return
+    if(obj.isMesh){
+      const key=obj.geometry.id+'/'+obj.material.id
+      if(!batches.has(key))batches.set(key,[])
+      batches.get(key).push(obj)
+    }
+    for(const child of obj.children)collect(child)
+  }
+  collect(root)
+  for(const items of batches.values()){
+    if(items.length<2)continue
+    const first=items[0],mesh=new T.InstancedMesh(first.geometry,first.material,items.length)
+    mesh.receiveShadow=first.receiveShadow
+    items.forEach((item,i)=>{
+      mesh.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inverse,item.matrixWorld))
+      item.removeFromParent()
+    })
+    root.add(mesh)
+  }
+}
+
 function room(root,name){
   const room=group(root)
+  if(name==='neutral'){
+    const mat=paint(0xb9bdbf,.89)
+    const sweep=[[0,0],[260,0]]
+    for(let i=1;i<=24;i++){
+      const a=i*Math.PI/48
+      sweep.push([260+110*Math.sin(a),110*(1-Math.cos(a))])
+    }
+    sweep.push([370,650])
+    const geo=new T.LatheGeometry(sweep.map(pair=>new T.Vector2(...pair)),80)
+    mat.side=T.BackSide
+    solid(room,geo,mat,0,0,0,1,1,1)
+    return {room,walls:[]}
+  }
   const studio=name==='photo',home=name==='home'
   const floor=paint(studio?0xb7bdcf:home?0xbd916e:0x323941)
   const wall=paint(studio?0xb7bdcf:home?0xe1ceaf:0x263242)
@@ -164,6 +204,8 @@ function room(root,name){
       for(let j=-3;j<=3;j++)box(panel,home?line:glow(0x779a9d),j*90,143,1,1,245,1)
     }
   }
+  for(const panel of walls)batch(panel)
+  batch(room,walls)
   return {room,walls}
 }
 

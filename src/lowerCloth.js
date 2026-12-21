@@ -78,8 +78,9 @@ export function lowerClothing(root){
   mesh.visible=false;root.add(mesh)
   const fill=new T.DirectionalLight(0xd0eafa,1.55)
   fill.position.set(1,.65,-1);fill.visible=false;root.add(fill)
-  let drape,name,previous=0,removal,full
+  let drape,name,previous=0,removal,full,previousHeat
   function reset(){
+    previousHeat=undefined
     fill.visible=mesh.visible=false;mesh.geometry.dispose()
     drape=name=removal=null
   }
@@ -111,6 +112,9 @@ export function lowerClothing(root){
     drape.render(params,removal,clearance,false)
     mat.color.set(heat?'#ffffff':full?p.tint:p.bottomTint)
     mat.roughness=['rubber','suit'].includes(name)?.15:name==='harness'?.35:.76
+    // Ordinary panel colors are a function of rest coordinates only.
+    if(!heat&&previousHeat===false)return
+    previousHeat=heat
     const {original,edge,color,tension}=mesh.geometry.attributes
     for(let i=0;i<color.count;i++){
       const x=Math.abs(original.getX(i)),y=original.getY(i),z=original.getZ(i)

@@ -1,3 +1,5 @@
+import {pixelRatio} from './renderBudget.js'
+import {athlete} from './athlete.js'
 import * as T from 'three'
 import {rooms} from './rooms.js'
 import {lens} from './lens.js'
@@ -164,7 +166,12 @@ export function studio(canvas,axes){
  const stage=new T.Group()
  stage.add(root)
  scene.add(stage,ground,skeletonView.helper)
- let avatar
+ let avatar,hd
+ async function installHD(bytes){
+   hd=await athlete(bytes)
+   hd.group.visible=false
+   root.add(hd.group)
+ }
 
  const mesh=new T.Mesh(new T.BufferGeometry(),material)
  root.add(mesh)
@@ -175,7 +182,7 @@ export function studio(canvas,axes){
  const wire=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x64ffe1,transparent:true,opacity:.59,depthTest:false}))
  wire.renderOrder=1
  root.add(wire)
- let yaw,pitch,distance,model,bodies,framing=1,center=0,portrait=false
+ let yaw,pitch,distance,model,bodies,framing=1,center=0,portrait=false,reach=0
  const aim=new V()
  function viewpoint(name){
    portrait=name==='portrait'
@@ -185,9 +192,12 @@ export function studio(canvas,axes){
  }
  function cameraUpdate(){
    const room=clamp(1-114/Math.max(canvas.clientHeight,1),.52,.8)
+   // On a phone, extended arms in profile can reach behind the tool strip.
+   // Fit the whole gesture once per mode, without following individual steps.
+   const profile=reach*Math.sin(yaw)**2*clamp((.95-camera.aspect)/.36,0,1)
    if(portrait)aim.set(0,36,0).applyMatrix4(root.matrixWorld)
-   else aim.set(0,-2.6+center,0)
-   const r=(portrait?Math.max(124,84/camera.aspect):Math.max(178*framing*.8/room,137/camera.aspect))*distance
+   else aim.set(0,-2.6+center,profile*20)
+   const r=(portrait?Math.max(124,84/camera.aspect):Math.max(178*framing*.8/room,(137+252*profile)/camera.aspect))*distance
    camera.position.set(Math.sin(yaw)*Math.cos(pitch)*r,Math.sin(pitch)*r,Math.cos(yaw)*Math.cos(pitch)*r).add(aim)
    camera.lookAt(aim)
    camera.updateMatrixWorld()
@@ -209,8 +219,8 @@ export function studio(canvas,axes){
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
-   renderer.setPixelRatio(quality*Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.4:1.65))
-   renderer.setSize(w,h,false)
+   const ratio=pixelRatio(w,h,devicePixelRatio,matchMedia('(pointer:coarse)').matches,quality)
+   renderer.setDrawingBufferSize(w,h,ratio)
    camera.aspect=w/h;camera.updateProjectionMatrix();cameraUpdate()
  }
  viewpoint('default')
@@ -241,18 +251,30 @@ export function studio(canvas,axes){
    const full=region==='full'
    p=gait(p)
    setLights(p,material.uniforms,camera)
-   if(full&&!avatar)avatar=character(root)
-   if(avatar)avatar.body.visible=full
+   const detailed=!!(full&&hd&&display.hd&&!display.heat&&!display.wire)
+   if(full&&!detailed&&!avatar)avatar=character(root)
+   if(avatar)avatar.body.visible=full&&!detailed
+   if(hd){
+     if(detailed&&!hd.group.visible)clothing.reset()
+     hd.group.visible=detailed
+     mesh.visible=region!=='butt'&&!detailed
+     hips.visible=!!lower&&!detailed
+   }
    const shape=full?proportions(p):null
-   const arms=full?avatar.update(p,pose,phase,time,q,shape,secondary):null
+   let arms=full&&!detailed?avatar.update(p,pose,phase,time,q,shape,secondary):null
    const scale=full?p.stature/185:1
    stage.scale.set(scale*(full?p.breadth/100:1),scale,scale)
    stage.rotation.x=p.beltStride&&lower?-Math.atan(p.incline/100):0
    stage.updateMatrixWorld(true)
-   if(portrait)cameraUpdate()
+   const extension=full&&['squat','bend','jump'].includes(p.mode)?Math.max(1,scale*p.reach/100):0
+   if(portrait||extension!==reach){
+     reach=extension
+     cameraUpdate()
+   }
    const item=mesh.visible?outfit(p):null
    const range=p.mode==='jump' ? Math.min(1,1/(.8*p.freq*p.speed))**2*p.amplitude/100 : 0
    const rig=lower?skeleton(p,phase,pose,pelvis.matrix,hipDrive,q):null
+   if(detailed)arms=hd.update(p,pose,phase,time,q,shape,secondary,rig,pelvis.matrix,bodies,glutes)
    const target=(full?3.1*Math.max(1,scale):lower?(mesh.visible?2.55:1.9):item?.skirt?1.29:1)+.54*range
    const offset=full?-39*scale:lower?(mesh.visible?-50:-73):item?.skirt?-6.5:0
    if(Math.abs(framing-target)>.001||Math.abs(center-offset)>.01){
@@ -263,7 +285,7 @@ export function studio(canvas,axes){
    }
    if(rig){
      ground.matrix.multiplyMatrices(pelvis.matrixWorld,rig.local)
-     skeletonView.update(rig,display.wire,mesh.visible,arms)
+     skeletonView.update(rig,display.wire,mesh.visible||detailed,arms)
    }else ground.matrix.identity()
    ground.matrixWorldNeedsUpdate=true
    const ascending=rig&&p.mode==='stairs'&&p.amplitude>0
@@ -297,11 +319,11 @@ export function studio(canvas,axes){
    }
    u.stiffness.value=.9+p.elastic*.024
    wire.visible=display.wire&&mesh.visible
-   hips.material=mesh.material=full&&!display.heat?avatar.skin:material
+   if(!detailed)hips.material=mesh.material=full&&!display.heat?avatar.skin:material
    material.transparent=wire.visible
    for(let i=0;i<2;i++){
      const {tip,x,force}=bodies[i],arrow=arrows[i]
-     arrow.visible=display.vectors&&mesh.visible
+     arrow.visible=display.vectors&&(mesh.visible||detailed)
      if(arrow.visible){
        arrow.position.fromArray(x,tip);arrow.position.z+=1.7
        const v=new V(...force)
@@ -313,12 +335,12 @@ export function studio(canvas,axes){
        attr.array.set(x,i*x.length);attr.needsUpdate=true
      }
    }
-   if(full)model.geo.attributes.position.array.set(model.geo.attributes.original.array)
+   if(full&&!detailed)model.geo.attributes.position.array.set(model.geo.attributes.original.array)
    if(mesh.visible)model.update(display.heat,pads,full?(pos,rest)=>{
      avatar.breathe(pos,rest)
      contour(pos,rest,shape,secondary,false)
    }:null)
-   upper.update(model.geo,item,mesh.visible?p:{...p,pasties:''},swing,time,drive,pull?.removal?.lower?null:pull,replay?.top,inertia)
+   if(!detailed)upper.update(model.geo,item,mesh.visible?p:{...p,pasties:''},swing,time,drive,pull?.removal?.lower?null:pull,replay?.top,inertia)
    cage.visible=!!lower&&display.wire
    if(cage.visible){
      const attr=cage.geometry.attributes.position
@@ -337,7 +359,7 @@ export function studio(canvas,axes){
        arrow.setDirection(v.normalize())
      }
    }
-   if(lower){
+   if(lower&&!detailed){
      lower.geo.attributes.position.array.set(lower.geo.attributes.original.array)
      const inverse=mesh.visible?inversePelvis.copy(pelvis.matrix).invert().elements:null
      lower.update(display.heat,pads,(pos,rest)=>{
@@ -408,7 +430,7 @@ export function studio(canvas,axes){
    return frame.worldToLocal(pick(e).ray.intersectPlane(plane,new V()))
  }
  const handles=poseHandles(root,ground,pick,camera)
- return {handles,root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
+ return {installHD,handles,root,pelvis,mesh,clothing,paths,quality(q){quality=q;resize()},setLower,rebuild,draw,viewpoint,hit,planePoint,cameraRotation:camera.quaternion,
    rotate(dx,dy){yaw-=dx*.009;pitch=clamp(pitch+dy*.009,-1.54,1.54);cameraUpdate()},
    zoom(d){distance=clamp(distance*Math.exp(.001*d),.43,1.75);cameraUpdate()}}
 }

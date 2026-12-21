@@ -82,6 +82,14 @@ The chart follows a surface point on each side relative to the torso. The [traje
 
 ![JiggleLab desktop workspace with the live displacement chart, model controls and settings](docs/media/studio.jpg)
 
+## HD athlete
+
+Select **Full body → Settings → Graphics → Load HD** to study a stride in a neutral studio. The optional 2.36 MB pack adds a detailed adult model with a fixed training suit, animated eyes and hair. The web app saves it for offline reuse when storage is available. For the single-file edition, [download the pack](https://github.com/dubiousvibecoder/JiggleLab/raw/refs/heads/main/assets/athlete-v1.bin) separately and select **Open HD pack**. [Graphics controls](GUIDE.md#hd-athlete-and-graphics) · [Asset credits](assets/README.md)
+
+![HD athlete walking in a neutral studio with the Graphics panel open](docs/media/athlete.jpg)
+
+*Headless Chromium with software rendering. The FPS counter describes the capture environment.*
+
 ## Build a character
 
 Try **Presets → Loft · mirror** to watch the same step from the front and back, or **Gym · squats** to inspect the change in shape under load. In **Full body**, open **Settings → Character** to pick a build and save a character file. Switch the camera to **Portrait** while editing **Face & hair**. See the [character and scene guide](GUIDE.md#full-body-and-studio-lighting).

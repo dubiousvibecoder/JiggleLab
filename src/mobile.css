@@ -223,3 +223,9 @@ body.peer{padding:0}
 .builds{display:flex;gap:6px;flex-wrap:wrap}
 .builds button.box{color:var(--mint);background:#192d30;border-color:#274144;height:33px}
 .menuLine+.setting,.tintRow+.setting{margin-top:16px}
+#graphics summary span{margin-left:auto;font-weight:500;color:var(--muted);font-size:11px}
+#graphics .line{margin:2px 0 9px}
+#hdLoad{color:var(--mint);border-color:#55e5c74d;background:#55e5c712}
+#hdLoad.active{color:#d4dce5;background:#1d232c;border-color:#ffffff21}
+#quality{min-width:100px}
+#renderStats{display:block;color:#7edbc8;font:11px/1.4 Manrope,sans-serif;font-variant-numeric:tabular-nums}

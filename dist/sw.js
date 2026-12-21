@@ -1,5 +1,5 @@
 const prefix='jigglelab:'+self.registration.scope+':'
-const version=prefix+'e3fb6b6b11651234'
+const version=prefix+'a2ae20b46a57f551'
 const urls=["./","apple-touch-icon.png","favicon.ico","favicon.svg","icon-192.png","icon-512.png","maskable-512.png","site.webmanifest"].map(path=>new URL(path,self.registration.scope).href)
 const home=urls[0]
 
